@@ -396,7 +396,13 @@ final class CameraService: NSObject, @unchecked Sendable {
 
     private func tick() {
         guard let device = deviceInput?.device else { return }
-        let wb = device.temperatureAndTintValues(for: device.deviceWhiteBalanceGains)
+        // カメラの切り替え直後などはゲインが範囲外になることがあり、そのまま渡すと例外で落ちる
+        var gains = device.deviceWhiteBalanceGains
+        let maxGain = device.maxWhiteBalanceGain
+        gains.redGain = clamp(gains.redGain, 1, maxGain)
+        gains.greenGain = clamp(gains.greenGain, 1, maxGain)
+        gains.blueGain = clamp(gains.blueGain, 1, maxGain)
+        let wb = device.temperatureAndTintValues(for: gains)
         let readout = ExposureReadout(
             iso: device.iso,
             shutter: device.exposureDuration.seconds,
