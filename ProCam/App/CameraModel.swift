@@ -76,6 +76,9 @@ final class CameraModel: ObservableObject {
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
     private var toastTask: Task<Void, Never>?
+    private lazy var cameraControls = CameraControls(model: self)
+    /// カメラコントロールを最後に作ったときの範囲（同じなら作り直さず、選んでいる項目を保つ）
+    private var controlsCapabilities: DeviceCapabilities?
     private let defaults = UserDefaults.standard
 
     init() {
@@ -116,6 +119,10 @@ final class CameraModel: ObservableObject {
             Task { @MainActor in
                 guard let self, self.readout != readout else { return }
                 self.readout = readout
+                // 自動の項目はカメラが値を変えるので、カメラコントロールの表示も追いかける
+                if !self.manual.isFullManualExposure || self.manual.temperature == nil || self.manual.lensPosition == nil {
+                    self.cameraControls.sync()
+                }
             }
         }
         service.onAnalysis = { [weak self] analysis in
@@ -158,6 +165,10 @@ final class CameraModel: ObservableObject {
         if !state.capabilities.supportsManualExposure { fixed.iso = nil; fixed.shutter = nil }
         if fixed != manual { updateManual(fixed) }
 
+        if controlsCapabilities != state.capabilities {
+            controlsCapabilities = state.capabilities
+            service.setControls(cameraControls.makeControls(), delegate: cameraControls)
+        }
         setUpRotation()
     }
 
@@ -260,6 +271,7 @@ final class CameraModel: ObservableObject {
     private func updateManual(_ new: ManualSettings) {
         manual = new
         service.setManual(new)
+        cameraControls.sync()
     }
 
     var isoStops: [Float] { ExposureScale.isoStops(in: capabilities) }

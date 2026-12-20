@@ -65,6 +65,23 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - カメラコントロール
+
+    /// カメラコントロール（側面のボタン）に出す項目を付け替える。
+    /// 項目の値の書き換えと delegate の呼び出しはメインキューで行う
+    func setControls(_ controls: [AVCaptureControl], delegate: AVCaptureSessionControlsDelegate) {
+        sessionQueue.async { [self] in
+            guard session.supportsControls else { return }
+            session.beginConfiguration()
+            for control in session.controls { session.removeControl(control) }
+            for control in controls.prefix(session.maxControlsCount) where session.canAddControl(control) {
+                session.addControl(control)
+            }
+            session.setControlsDelegate(delegate, queue: .main)
+            session.commitConfiguration()
+        }
+    }
+
     func setAnalysisOptions(histogram: Bool, peaking: Bool) {
         analyzer.options = .init(histogram: histogram, peaking: peaking)
     }
