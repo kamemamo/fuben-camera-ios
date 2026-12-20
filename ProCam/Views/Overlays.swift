@@ -104,3 +104,45 @@ struct FocusMarkerView: View {
             }
     }
 }
+
+/// 明るさを測った点。18% グレーから何段明るいかと、ゾーンを出す。
+/// 数字の札を押すと点を消す
+struct SpotMeterMarker: View {
+    let reading: MeterReading?
+    let canClear: Bool
+    let onClear: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Circle()
+                .stroke(.white, lineWidth: 1.5)
+                .frame(width: 22, height: 22)
+                .shadow(color: .black.opacity(0.6), radius: 1)
+                .allowsHitTesting(false)
+            Button(action: onClear) {
+                VStack(spacing: 0) {
+                    Text(reading?.offsetText ?? "--")
+                        .font(.system(size: 15, weight: .bold, design: .monospaced))
+                    Text(reading?.zoneText ?? " ")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(color)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canClear)
+            .accessibilityLabel("測った明るさ \(reading?.offsetText ?? "") \(reading?.zoneText ?? "")")
+            .accessibilityHint(canClear ? "押すと測る点を消します" : "")
+        }
+        // 札のぶん下にずらして、丸がタップした所に来るようにする
+        .offset(y: 22)
+    }
+
+    private var color: Color {
+        guard let reading else { return .white }
+        if reading.isClipped || reading.isCrushed { return .red }
+        return .white
+    }
+}

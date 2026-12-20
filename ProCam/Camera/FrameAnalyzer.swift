@@ -7,6 +7,9 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     struct Options: Equatable {
         var histogram = false
         var peaking = false
+        var meterMode: MeterMode = .centerWeighted
+        /// 明るさを測る点（左上 (0,0)〜右下 (1,1)）。nil なら点では測らない
+        var meterPoint: CGPoint?
     }
 
     var onResult: (@Sendable (FrameAnalysis) -> Void)? {
@@ -97,7 +100,6 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
 
         let options = self.options
-        guard options.histogram || options.peaking else { return }
         let now = CACurrentMediaTime()
         guard now - lastTime >= 1 / Self.rate else { return }
         lastTime = now
@@ -110,6 +112,7 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         var result = FrameAnalysis()
         if options.histogram { result.histogram = histogram(of: image) }
         if options.peaking { result.peaking = peaking(of: image) }
+        meter(image, options: options, into: &result)
         onResult?(result)
     }
 
@@ -142,6 +145,73 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             return SIMD3(pixel[0], pixel[1], pixel[2])
         }
         return ColorSample(average: read("CIAreaAverage"), maximum: read("CIAreaMaximum"))
+    }
+
+    // MARK: - 測光
+
+    /// 18% グレー。ガンマを外した明るさがこの値なら、ゾーン V に写る
+    private static let middleGray: Float = 0.18
+
+    private func meter(_ image: CIImage, options: Options, into result: inout FrameAnalysis) {
+        let extent = image.extent
+        // ガンマを外して光の量に直してから平均する（見た目の値のまま平均すると暗めに出る）
+        let linear = image.applyingFilter("CIGammaAdjust", parameters: ["inputPower": 2.2])
+
+        if let point = options.meterPoint {
+            result.point = spotReading(image: image, linear: linear, at: point)
+        }
+        switch options.meterMode {
+        case .average:
+            result.meter = reading(luminance(average(linear, in: extent)))
+        case .centerWeighted:
+            // 中央（縦横それぞれ半分の範囲）を 75%、全体を 25% の重みで合わせる
+            let center = extent.insetBy(dx: extent.width / 4, dy: extent.height / 4)
+            let value = 0.75 * luminance(average(linear, in: center)) + 0.25 * luminance(average(linear, in: extent))
+            result.meter = reading(value)
+        case .spot:
+            result.meter = result.point
+                ?? spotReading(image: image, linear: linear, at: CGPoint(x: 0.5, y: 0.5))
+        }
+    }
+
+    /// point のまわり（短い辺の 4% 四方）を測る
+    private func spotReading(image: CIImage, linear: CIImage, at point: CGPoint) -> MeterReading? {
+        let extent = image.extent
+        let size = max(4, min(extent.width, extent.height) * 0.04)
+        // CIImage は左下が原点なので、上下を入れ替える
+        let center = CGPoint(x: extent.minX + point.x * extent.width,
+                             y: extent.minY + (1 - point.y) * extent.height)
+        let rect = CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)
+            .intersection(extent)
+        guard !rect.isEmpty else { return nil }
+        var result = reading(luminance(average(linear, in: rect)))
+        // どれかの色が上限に届いていたら、本当の明るさはわからない
+        if (areaValue("CIAreaMaximum", of: image, in: rect).max() ?? 0) > 0.98 { result.isClipped = true }
+        return result
+    }
+
+    private func reading(_ luminance: Float) -> MeterReading {
+        let crushed = luminance < 0.0015
+        return MeterReading(offset: log2(max(luminance, 0.0001) / Self.middleGray), isCrushed: crushed)
+    }
+
+    private func luminance(_ rgb: [Float]) -> Float {
+        0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+    }
+
+    private func average(_ image: CIImage, in rect: CGRect) -> [Float] {
+        areaValue("CIAreaAverage", of: image, in: rect)
+    }
+
+    private func areaValue(_ filter: String, of image: CIImage, in rect: CGRect) -> [Float] {
+        let output = image.applyingFilter(filter, parameters: [kCIInputExtentKey: CIVector(cgRect: rect)])
+        var pixel = [Float](repeating: 0, count: 4)
+        pixel.withUnsafeMutableBytes { buffer in
+            guard let base = buffer.baseAddress else { return }
+            context.render(output, toBitmap: base, rowBytes: 4 * MemoryLayout<Float>.size,
+                           bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+        }
+        return Array(pixel[0..<3])
     }
 
     private func histogram(of image: CIImage) -> Histogram? {

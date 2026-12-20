@@ -84,8 +84,8 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
     }
 
-    func setAnalysisOptions(histogram: Bool, peaking: Bool) {
-        analyzer.options = .init(histogram: histogram, peaking: peaking)
+    func setAnalysisOptions(histogram: Bool, peaking: Bool, meterMode: MeterMode, meterPoint: CGPoint?) {
+        analyzer.options = .init(histogram: histogram, peaking: peaking, meterMode: meterMode, meterPoint: meterPoint)
     }
 
     // MARK: - セッションの組み立て
@@ -212,6 +212,9 @@ final class CameraService: NSObject, @unchecked Sendable {
             let label: String
             if device.deviceType == .builtInWideAngleCamera {
                 label = "1"
+            } else if device.deviceType == .builtInUltraWideCamera {
+                // 画角の比では約 0.54 になるが、標準カメラと同じ呼び方にそろえる
+                label = "0.5"
             } else if ratio < 0.95 {
                 label = String(format: "%.1f", (ratio * 10).rounded() / 10)
             } else {

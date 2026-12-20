@@ -58,6 +58,16 @@ final class CameraModel: ObservableObject {
         didSet { defaults.set(showPeaking, forKey: "showPeaking"); updateAnalysis() }
     }
 
+    @Published var meterMode: MeterMode {
+        didSet { defaults.set(meterMode.rawValue, forKey: "meterMode"); updateAnalysis() }
+    }
+    /// タップして決めた、明るさを測る点（左上 (0,0)〜右下 (1,1)）
+    @Published private(set) var meterPoint: CGPoint?
+    /// 露出計（自前の測光）
+    @Published private(set) var meter: MeterReading?
+    /// 点で測った明るさ（タップした所。スポットでまだタップしていなければ中央）
+    @Published private(set) var pointReading: MeterReading?
+
     // マニュアル（このアプリは常にマニュアル。ISO・SS などは触るまで自動）
     @Published var selectedControl: ManualControl?
     @Published private(set) var manual = ManualSettings()
@@ -93,6 +103,7 @@ final class CameraModel: ObservableObject {
         showLevel = defaults.object(forKey: "showLevel") as? Bool ?? true
         showHistogram = defaults.object(forKey: "showHistogram") as? Bool ?? false
         showPeaking = defaults.object(forKey: "showPeaking") as? Bool ?? false
+        meterMode = MeterMode(rawValue: defaults.string(forKey: "meterMode") ?? "") ?? .centerWeighted
     }
 
     // MARK: - 起動
@@ -186,12 +197,35 @@ final class CameraModel: ObservableObject {
     private func apply(_ analysis: FrameAnalysis) {
         histogram = showHistogram ? analysis.histogram : nil
         peakingImage = showPeaking ? analysis.peaking : nil
+        if meter != analysis.meter { meter = analysis.meter }
+        let point = displayedMeterPoint == nil ? nil : analysis.point
+        if pointReading != point { pointReading = point }
+    }
+
+    /// 画面に出す測光点。スポットでまだタップしていなければ中央
+    var displayedMeterPoint: CGPoint? {
+        meterPoint ?? (meterMode == .spot ? CGPoint(x: 0.5, y: 0.5) : nil)
+    }
+
+    /// 露出計の値（自前の測光）。正なら明るすぎ
+    var meterOffset: Float { meter?.offset ?? 0 }
+
+    func cycleMeterMode() {
+        let all = MeterMode.allCases
+        let index = all.firstIndex(of: meterMode) ?? 0
+        meterMode = all[(index + 1) % all.count]
+    }
+
+    func clearMeterPoint() {
+        meterPoint = nil
+        updateAnalysis()
     }
 
     private func updateAnalysis() {
         let histogramOn = showHistogram
         let peakingOn = showPeaking
-        service.setAnalysisOptions(histogram: histogramOn, peaking: peakingOn)
+        service.setAnalysisOptions(histogram: histogramOn, peaking: peakingOn,
+                                   meterMode: meterMode, meterPoint: displayedMeterPoint)
         if !histogramOn { histogram = nil }
         if !peakingOn { peakingImage = nil }
     }
@@ -277,12 +311,18 @@ final class CameraModel: ObservableObject {
         service.flipCamera()
     }
 
-    /// プレビュー上の点をタップしたとき（point はプレビューの座標）
-    /// タップした所に一度だけピントを合わせ、合った位置で手動に固定する。
-    /// WB を選んでいるときは、タップした所を白にする
+    /// プレビュー上の点をタップしたとき（point はプレビューの座標）。
+    /// ふだんはタップした所の明るさを測る。WB を選んでいるときはそこを白にし、
+    /// ピントを選んでいるときは一度だけピントを合わせて、合った位置で手動に固定する
     func tapPreview(at point: CGPoint) {
-        if selectedControl == .whiteBalance {
+        switch selectedControl {
+        case .whiteBalance:
             setWhitePoint(at: point)
+            return
+        case .focus:
+            break
+        default:
+            setMeterPoint(at: point)
             return
         }
         guard let layer = previewLayer, capabilities.supportsManualFocus else { return }
@@ -291,6 +331,15 @@ final class CameraModel: ObservableObject {
             Task { @MainActor in self?.setLensPosition(position) }
         }
         focusMarker = FocusMarker(point: point)
+    }
+
+    /// タップした所の明るさを測る（ピントは動かさない）
+    private func setMeterPoint(at point: CGPoint) {
+        guard let size = previewLayer?.bounds.size, size.width > 0, size.height > 0 else { return }
+        // ピーキング用の映像はプレビューと同じ向き・同じ縦横比なので、割合の位置がそのまま使える
+        meterPoint = CGPoint(x: min(max(point.x / size.width, 0), 1), y: min(max(point.y / size.height, 0), 1))
+        pointReading = nil
+        updateAnalysis()
     }
 
     private func setWhitePoint(at point: CGPoint) {
@@ -366,7 +415,7 @@ final class CameraModel: ObservableObject {
     /// 被写体の明るさ（EV）。設定の EV に露出計のずれを足したもの。
     /// 写真が 1 段明るすぎるなら、被写体は設定より 1 EV 明るい
     var sceneEV: Double? {
-        settingsEV.map { $0 + Double(readout.meterOffset) }
+        settingsEV.map { $0 + Double(meterOffset) }
     }
 
     /// 自動はないので、まだ決めていない値は、カメラが測った値（近い段階に丸める）で固定する。

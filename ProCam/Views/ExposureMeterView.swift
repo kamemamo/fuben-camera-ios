@@ -4,6 +4,9 @@ import SwiftUI
 struct ExposureMeterView: View {
     /// 適正からのずれ（EV）。正なら明るすぎ
     let offset: Float
+    /// 測り方（押すと次の測り方に切り替える）
+    var mode: MeterMode = .centerWeighted
+    var onModeTap: () -> Void = {}
     /// 幅の狭い場所（横向き画面のサイドパネル）用に、数字を上・バーを下に並べる
     var compact = false
 
@@ -37,6 +40,7 @@ struct ExposureMeterView: View {
                         Text(stateText)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(color)
+                        modeButton
                         Spacer()
                         Text(valueText)
                             .font(.system(size: 22, weight: .bold, design: .monospaced))
@@ -54,14 +58,17 @@ struct ExposureMeterView: View {
                         Text(stateText)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(color)
-                        Text(valueText)
-                            .font(.system(size: 24, weight: .bold, design: .monospaced))
-                            .foregroundStyle(color)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Text("EV")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(valueText)
+                                .font(.system(size: 24, weight: .bold, design: .monospaced))
+                                .foregroundStyle(color)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            Text("EV")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                        modeButton
                     }
                     .frame(width: 84, alignment: .leading)
                     meterBar
@@ -70,8 +77,21 @@ struct ExposureMeterView: View {
             }
         }
         .animation(.easeOut(duration: 0.12), value: offset)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("露出計 \(valueText) EV \(stateText)")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("露出計 \(mode.title) \(valueText) EV \(stateText)")
+    }
+
+    private var modeButton: some View {
+        Button(action: onModeTap) {
+            Text(mode.title)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(.white.opacity(0.18), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("測り方 \(mode.title)。押すと切り替え")
     }
 
     private var meterBar: some View {

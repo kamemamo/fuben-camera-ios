@@ -110,6 +110,49 @@ struct Histogram: Equatable, Sendable {
 struct FrameAnalysis: @unchecked Sendable {
     var histogram: Histogram?
     var peaking: CGImage?
+    /// 露出計（選んだ測り方で測った明るさ）
+    var meter: MeterReading?
+    /// タップした所の明るさ
+    var point: MeterReading?
+}
+
+/// 測り方
+enum MeterMode: String, CaseIterable, Identifiable, Sendable {
+    case average, centerWeighted, spot
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .average: "平均"
+        case .centerWeighted: "中央重点"
+        case .spot: "スポット"
+        }
+    }
+}
+
+/// 自前の測光の結果。18% グレー（ゾーン V）に写る明るさを 0 として、何段明るいか
+struct MeterReading: Equatable, Sendable {
+    var offset: Float
+    /// 白飛びしていて、本当はもっと明るいかもしれない
+    var isClipped = false
+    /// 暗すぎて測れない
+    var isCrushed = false
+
+    var offsetText: String {
+        if isCrushed { return "暗すぎ" }
+        let text = abs(offset) < 0.05 ? "±0.0" : String(format: "%+.1f", offset)
+        return isClipped ? "\(text)以上" : text
+    }
+
+    /// ゾーンシステムのゾーン（0〜X）。ゾーン V が 18% グレー
+    var zoneText: String {
+        if isClipped { return "白飛び" }
+        if isCrushed { return "黒つぶれ" }
+        let numerals = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+        let zone = min(max(Int((5 + offset).rounded()), 0), 10)
+        return "ゾーン \(numerals[zone])"
+    }
 }
 
 /// 露出値の段階とラベル

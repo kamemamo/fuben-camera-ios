@@ -16,7 +16,7 @@ struct ManualControlsView: View {
     /// 縦向き：プレビューの下側に重ねる横長のパネル
     private var bottomLayout: some View {
         VStack(spacing: 4) {
-            ExposureMeterView(offset: model.readout.meterOffset)
+            ExposureMeterView(offset: model.meterOffset, mode: model.meterMode, onModeTap: model.cycleMeterMode)
                 .padding(.vertical, 4)
             exposureInfoRow
             if let control = model.selectedControl {
@@ -36,7 +36,8 @@ struct ManualControlsView: View {
     /// 横向き：プレビューの横に置く縦長のパネル
     private var sideLayout: some View {
         VStack(spacing: 10) {
-            ExposureMeterView(offset: model.readout.meterOffset, compact: true)
+            ExposureMeterView(offset: model.meterOffset, mode: model.meterMode, onModeTap: model.cycleMeterMode,
+                              compact: true)
             VStack(spacing: 3) {
                 sideInfoItem(title: "F値（固定）", value: apertureText)
                 sideInfoItem(title: "設定 EV", value: settingsEVText)
@@ -139,8 +140,10 @@ struct ManualControlsView: View {
         VStack(spacing: 2) {
             dial(for: control)
                 .frame(height: 48)
-            if control == .whiteBalance {
-                Text("プレビューの白い所をタップすると、そこを白に合わせます")
+            if control == .whiteBalance || control == .focus {
+                Text(control == .whiteBalance
+                     ? "プレビューの白い所をタップすると、そこを白に合わせます"
+                     : "プレビューをタップすると、そこにピントを合わせます")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)

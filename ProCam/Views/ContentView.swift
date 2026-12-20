@@ -156,6 +156,11 @@ struct ContentView: View {
             Toggle("水準器", isOn: $model.showLevel)
             Toggle("ヒストグラム", isOn: $model.showHistogram)
             Toggle("ピーキング", isOn: $model.showPeaking)
+            Picker("測り方", selection: $model.meterMode) {
+                ForEach(MeterMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
             Section("RAW") {
                 Toggle("ProRAW を優先", isOn: $model.preferProRAW)
             }
@@ -214,6 +219,14 @@ struct ContentView: View {
                 LevelOverlay(angle: isLandscape ? level.angle - 90 : level.angle)
             }
             if let marker = model.focusMarker { FocusMarkerView(marker: marker) }
+            if let point = model.displayedMeterPoint {
+                GeometryReader { geometry in
+                    SpotMeterMarker(reading: model.pointReading,
+                                    canClear: model.meterPoint != nil,
+                                    onClear: model.clearMeterPoint)
+                        .position(x: point.x * geometry.size.width, y: point.y * geometry.size.height)
+                }
+            }
 
             Color.black
                 .opacity(model.shutterBlink ? 1 : 0)
