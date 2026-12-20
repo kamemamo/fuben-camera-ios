@@ -5,6 +5,10 @@ struct ContentView: View {
     @StateObject private var model = CameraModel()
     @StateObject private var level = LevelMonitor()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// iPhone を横に持っているとき（縦方向が狭い）
+    private var isLandscape: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         ZStack {
@@ -48,71 +52,137 @@ struct ContentView: View {
 
     // MARK: - 画面全体
 
+    /// 縦向き：上にバー、中央にプレビュー（3:4）、下にシャッター。
+    /// 横向き：左にプレビュー（4:3）、中央にマニュアルパネル、右にシャッターの列。
+    /// 並べ方だけを切り替え、プレビューは同じものを使い続ける
+    /// （作り直すとカメラ映像のつなぎ直しが起きて、しばらく画面が黒くなる）。
     private var cameraScreen: some View {
-        VStack(spacing: 0) {
-            topBar
-                .frame(height: 48)
-            previewArea
-            Spacer(minLength: 0)
-            bottomBar
-                .padding(.bottom, 10)
+        let layout = isLandscape
+            ? AnyLayout(HStackLayout(spacing: 10))
+            : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            if !isLandscape {
+                portraitTopBar
+            }
+
+            previewArea(aspectRatio: isLandscape ? 4.0 / 3.0 : 3.0 / 4.0)
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: 10) {
+                        lensSelector
+                        if !isLandscape {
+                            ManualControlsView(model: model)
+                        }
+                    }
+                    .padding(.bottom, isLandscape ? 10 : 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: isLandscape ? .infinity : nil)
+
+            if isLandscape {
+                ManualControlsView(model: model, isSidePanel: true)
+                    .frame(width: 210)
+                landscapeControlColumn
+            } else {
+                Spacer(minLength: 0)
+                portraitBottomBar
+            }
         }
+        .padding(.vertical, isLandscape ? 8 : 0)
     }
 
-    // MARK: - 上のバー
-
-    private var topBar: some View {
+    private var portraitTopBar: some View {
         HStack {
-            Menu {
-                Picker("保存形式", selection: $model.captureFormat) {
-                    ForEach(CaptureFormat.allCases) { format in
-                        Text(format.title).tag(format)
-                    }
-                }
-            } label: {
-                Text(model.captureFormat.title)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(model.captureFormat.needsRAW ? .black : .white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(model.captureFormat.needsRAW ? Color.yellow : Color.white.opacity(0.15),
-                                in: Capsule())
-            }
-            .accessibilityLabel("保存形式 \(model.captureFormat.title)")
-
+            formatMenu
             Spacer()
-
-            if model.capturesInFlight > 0 {
-                ProgressView()
-                    .tint(.white)
-                    .scaleEffect(0.8)
-                    .accessibilityLabel("保存中")
-            }
-
+            savingIndicator
             Spacer()
-
-            Menu {
-                Toggle("グリッド", isOn: $model.showGrid)
-                Toggle("水準器", isOn: $model.showLevel)
-                Toggle("ヒストグラム", isOn: $model.showHistogram)
-                Toggle("ピーキング", isOn: $model.showPeaking)
-                Section("RAW") {
-                    Toggle("ProRAW を優先", isOn: $model.preferProRAW)
-                }
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-            }
-            .accessibilityLabel("表示の設定")
+            settingsMenu
         }
         .padding(.horizontal, 16)
+        .frame(height: 48)
+    }
+
+    private var portraitBottomBar: some View {
+        HStack {
+            thumbnailButton
+            Spacer()
+            shutterButton
+            Spacer()
+            flipButton
+        }
+        .padding(.horizontal, 30)
+        .padding(.bottom, 10)
+    }
+
+    private var landscapeControlColumn: some View {
+        VStack(spacing: 14) {
+            formatMenu
+            settingsMenu
+            savingIndicator
+            Spacer(minLength: 0)
+            shutterButton
+            Spacer(minLength: 0)
+            flipButton
+            thumbnailButton
+        }
+        .frame(width: 84)
+    }
+
+    // MARK: - 設定のボタン
+
+    private var formatMenu: some View {
+        Menu {
+            Picker("保存形式", selection: $model.captureFormat) {
+                ForEach(CaptureFormat.allCases) { format in
+                    Text(format.title).tag(format)
+                }
+            }
+        } label: {
+            Text(model.captureFormat.title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(model.captureFormat.needsRAW ? .black : .white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(model.captureFormat.needsRAW ? Color.yellow : Color.white.opacity(0.15),
+                            in: Capsule())
+        }
+        .accessibilityLabel("保存形式 \(model.captureFormat.title)")
+    }
+
+    private var settingsMenu: some View {
+        Menu {
+            Toggle("グリッド", isOn: $model.showGrid)
+            Toggle("水準器", isOn: $model.showLevel)
+            Toggle("ヒストグラム", isOn: $model.showHistogram)
+            Toggle("ピーキング", isOn: $model.showPeaking)
+            Section("RAW") {
+                Toggle("ProRAW を優先", isOn: $model.preferProRAW)
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+        }
+        .accessibilityLabel("表示の設定")
+    }
+
+    @ViewBuilder
+    private var savingIndicator: some View {
+        if model.capturesInFlight > 0 {
+            ProgressView()
+                .tint(.white)
+                .scaleEffect(0.8)
+                .accessibilityLabel("保存中")
+        }
     }
 
     // MARK: - プレビュー
 
-    private var previewArea: some View {
+    /// プレビューと、その上に重ねる表示。タップ位置がずれないよう、
+    /// 縦横比で大きさを決めてからタップを受ける（外側の余白は呼び出し側で付ける）
+    private func previewArea(aspectRatio: CGFloat) -> some View {
         ZStack {
             if model.authState == .authorized {
                 CameraPreviewView(session: model.service.session) { layer in
@@ -129,15 +199,17 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
             if model.showGrid { GridOverlay() }
-            if model.showLevel && !level.isFlat { LevelOverlay(angle: level.angle) }
+            if model.showLevel && !level.isFlat {
+                // 水準器の角度は縦向きの画面が基準なので、横画面では 90° 戻す
+                LevelOverlay(angle: isLandscape ? level.angle - 90 : level.angle)
+            }
             if let marker = model.focusMarker { FocusMarkerView(marker: marker) }
 
             Color.black
                 .opacity(model.shutterBlink ? 1 : 0)
                 .allowsHitTesting(false)
         }
-        .aspectRatio(3.0 / 4.0, contentMode: .fit)
-        .frame(maxWidth: .infinity)
+        .aspectRatio(aspectRatio, contentMode: .fit)
         .clipped()
         .contentShape(Rectangle())
         .onTapGesture { location in
@@ -160,12 +232,6 @@ struct ContentView: View {
                     .padding(.top, 12)
                     .padding(.horizontal, 20)
                     .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            VStack(spacing: 10) {
-                lensSelector
-                ManualControlsView(model: model)
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.toast)
@@ -197,58 +263,55 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - 下の操作
+    // MARK: - 撮影のボタン
 
-    private var bottomBar: some View {
-        HStack {
-            Button {
-                model.openPhotos()
-            } label: {
-                Group {
-                    if let thumbnail = model.lastThumbnail {
-                        Image(uiImage: thumbnail)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        Color.white.opacity(0.12)
-                    }
-                }
-                .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("写真アプリを開く")
-
-            Spacer()
-
-            Button {
-                model.capture()
-            } label: {
-                ZStack {
-                    Circle().stroke(.white, lineWidth: 4).frame(width: 76, height: 76)
-                    Circle().fill(.white).frame(width: 62, height: 62)
+    private var thumbnailButton: some View {
+        Button {
+            model.openPhotos()
+        } label: {
+            Group {
+                if let thumbnail = model.lastThumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Color.white.opacity(0.12)
                 }
             }
-            .buttonStyle(ShutterButtonStyle())
-            .disabled(model.authState != .authorized)
-            .accessibilityLabel("シャッター")
-
-            Spacer()
-
-            Button {
-                model.flipCamera()
-            } label: {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
-                    .background(.white.opacity(0.12), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(model.authState != .authorized)
-            .accessibilityLabel("前後のカメラを切り替える")
+            .frame(width: 52, height: 52)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
-        .padding(.horizontal, 30)
+        .buttonStyle(.plain)
+        .accessibilityLabel("写真アプリを開く")
+    }
+
+    private var shutterButton: some View {
+        Button {
+            model.capture()
+        } label: {
+            ZStack {
+                Circle().stroke(.white, lineWidth: 4).frame(width: 76, height: 76)
+                Circle().fill(.white).frame(width: 62, height: 62)
+            }
+        }
+        .buttonStyle(ShutterButtonStyle())
+        .disabled(model.authState != .authorized)
+        .accessibilityLabel("シャッター")
+    }
+
+    private var flipButton: some View {
+        Button {
+            model.flipCamera()
+        } label: {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 52, height: 52)
+                .background(.white.opacity(0.12), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.authState != .authorized)
+        .accessibilityLabel("前後のカメラを切り替える")
     }
 }
 

@@ -3,8 +3,19 @@ import SwiftUI
 /// マニュアルモードの操作パネル：項目を選んでダイヤルで動かす
 struct ManualControlsView: View {
     @ObservedObject var model: CameraModel
+    /// 横向きの画面で、プレビューの横に縦長に置くとき
+    var isSidePanel = false
 
     var body: some View {
+        Group {
+            if isSidePanel { sideLayout } else { bottomLayout }
+        }
+        .animation(.easeOut(duration: 0.18), value: model.selectedControl)
+        .animation(.easeOut(duration: 0.18), value: model.manual.isFullManualExposure)
+    }
+
+    /// 縦向き：プレビューの下側に重ねる横長のパネル
+    private var bottomLayout: some View {
         VStack(spacing: 4) {
             // ISO と SS を固定しているあいだは露出計を大きく出す
             if model.manual.isFullManualExposure {
@@ -25,19 +36,69 @@ struct ManualControlsView: View {
         }
         .padding(.vertical, 6)
         .background(.black.opacity(0.55))
-        .animation(.easeOut(duration: 0.18), value: model.selectedControl)
-        .animation(.easeOut(duration: 0.18), value: model.manual.isFullManualExposure)
+    }
+
+    /// 横向き：プレビューの横に置く縦長のパネル
+    private var sideLayout: some View {
+        VStack(spacing: 10) {
+            if model.manual.isFullManualExposure {
+                ExposureMeterView(offset: model.readout.meterOffset, compact: true)
+                    .transition(.opacity)
+            }
+            VStack(spacing: 3) {
+                sideInfoItem(title: "F値（固定）", value: apertureText)
+                sideInfoItem(title: "設定 EV", value: settingsEVText)
+                sideInfoItem(title: "被写体 EV", value: sceneEVText)
+            }
+            .padding(.horizontal, 6)
+            .accessibilityElement(children: .combine)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 3), spacing: 4) {
+                ForEach(ManualControl.allCases) { control in
+                    chip(control)
+                }
+            }
+            if let control = model.selectedControl {
+                dialRow(for: control)
+                    .transition(.opacity)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 4)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func sideInfoItem(title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+            Spacer()
+            Text(value)
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white)
+        }
+    }
+
+    private var apertureText: String {
+        model.capabilities.aperture > 0 ? String(format: "f/%.2g", model.capabilities.aperture) : "--"
+    }
+
+    private var settingsEVText: String {
+        model.settingsEV.map { String(format: "%.1f", $0) } ?? "--"
+    }
+
+    private var sceneEVText: String {
+        model.sceneEV.map { String(format: "%.1f", $0) } ?? "--"
     }
 
     /// F 値と露出値（EV）。F 値・SS・ISO の関係を数字で確かめるための行
     private var exposureInfoRow: some View {
         HStack(spacing: 0) {
-            infoItem(title: "F値（固定）",
-                     value: model.capabilities.aperture > 0 ? String(format: "f/%.2g", model.capabilities.aperture) : "--")
-            infoItem(title: "設定 EV",
-                     value: model.settingsEV.map { String(format: "%.1f", $0) } ?? "--")
-            infoItem(title: "被写体 EV",
-                     value: model.sceneEV.map { String(format: "%.1f", $0) } ?? "--")
+            infoItem(title: "F値（固定）", value: apertureText)
+            infoItem(title: "設定 EV", value: settingsEVText)
+            infoItem(title: "被写体 EV", value: sceneEVText)
         }
         .padding(.horizontal, 8)
         .accessibilityElement(children: .combine)
@@ -100,7 +161,7 @@ struct ManualControlsView: View {
             dial(for: control)
                 .frame(height: 48)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, isSidePanel ? 4 : 12)
     }
 
     private func resetLabel(for control: ManualControl) -> String {

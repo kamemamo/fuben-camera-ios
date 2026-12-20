@@ -187,6 +187,8 @@ final class CameraModel: ObservableObject {
     }
 
     private func setPreviewRotation(_ angle: CGFloat) {
+        // 画面を横にするとプレビューの角度が変わるので、ピーキング用の映像もそろえる
+        service.setAnalysisRotation(angle)
         guard let connection = previewLayer?.connection, connection.isVideoRotationAngleSupported(angle) else { return }
         connection.videoRotationAngle = angle
     }

@@ -4,6 +4,8 @@ import SwiftUI
 struct ExposureMeterView: View {
     /// 適正からのずれ（EV）。正なら明るすぎ
     let offset: Float
+    /// 幅の狭い場所（横向き画面のサイドパネル）用に、数字を上・バーを下に並べる
+    var compact = false
 
     private static let span: Double = 3
 
@@ -28,31 +30,55 @@ struct ExposureMeterView: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(stateText)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(color)
-                Text(valueText)
-                    .font(.system(size: 24, weight: .bold, design: .monospaced))
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text("EV")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+        Group {
+            if compact {
+                VStack(spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(stateText)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(color)
+                        Spacer()
+                        Text(valueText)
+                            .font(.system(size: 22, weight: .bold, design: .monospaced))
+                            .foregroundStyle(color)
+                        Text("EV")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .padding(.horizontal, 6)
+                    meterBar
+                }
+            } else {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(stateText)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(color)
+                        Text(valueText)
+                            .font(.system(size: 24, weight: .bold, design: .monospaced))
+                            .foregroundStyle(color)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text("EV")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .frame(width: 84, alignment: .leading)
+                    meterBar
+                }
+                .padding(.horizontal, 14)
             }
-            .frame(width: 84, alignment: .leading)
-
-            Canvas { context, size in
-                draw(in: &context, size: size)
-            }
-            .frame(height: 52)
         }
-        .padding(.horizontal, 14)
         .animation(.easeOut(duration: 0.12), value: offset)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("露出計 \(valueText) EV \(stateText)")
+    }
+
+    private var meterBar: some View {
+        Canvas { context, size in
+            draw(in: &context, size: size)
+        }
+        .frame(height: 52)
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize) {

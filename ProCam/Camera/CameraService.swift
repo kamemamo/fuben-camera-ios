@@ -53,6 +53,18 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
     }
 
+    /// ピーキング用の映像の回転。プレビューと同じ角度にして、重ねたときに向きをそろえる
+    private var analysisRotation: CGFloat = 90
+
+    func setAnalysisRotation(_ angle: CGFloat) {
+        sessionQueue.async { [self] in
+            analysisRotation = angle
+            if let connection = videoOutput.connection(with: .video), connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
+        }
+    }
+
     func setAnalysisOptions(histogram: Bool, peaking: Bool) {
         analyzer.options = .init(histogram: histogram, peaking: peaking)
     }
@@ -106,7 +118,7 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
 
         if let connection = videoOutput.connection(with: .video) {
-            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+            if connection.isVideoRotationAngleSupported(analysisRotation) { connection.videoRotationAngle = analysisRotation }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
                 connection.isVideoMirrored = device.position == .front
