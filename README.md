@@ -8,6 +8,10 @@
 
 Android 版：[fuben-camera-android](https://github.com/kamemamo/fuben-camera-android)
 
+<img src="docs/screenshot.png" width="300" alt="撮影画面：左上にヒストグラム、真ん中にスポットで測った点とゾーン、下に露出計・F値と EV・ISO などの項目">
+
+スポットで真ん中を測り、−1.7 段・ゾーン III と出ているところです。左上はヒストグラム、真ん中の線は水準器です。
+
 ## できること
 
 ### 露出
