@@ -66,14 +66,9 @@ struct ContentView: View {
             }
 
             previewArea(aspectRatio: isLandscape ? 4.0 / 3.0 : 3.0 / 4.0)
+                // 写真に被るのはレンズの切り替えだけにする
                 .overlay(alignment: .bottom) {
-                    VStack(spacing: 10) {
-                        lensSelector
-                        if !isLandscape {
-                            ManualControlsView(model: model)
-                        }
-                    }
-                    .padding(.bottom, isLandscape ? 10 : 0)
+                    lensSelector.padding(.bottom, 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: isLandscape ? .infinity : nil)
 
@@ -82,6 +77,9 @@ struct ContentView: View {
                     .frame(width: 210)
                 landscapeControlColumn
             } else {
+                // 操作パネルはプレビューとシャッターのあいだの黒い所に置く
+                ManualControlsView(model: model)
+                    .padding(.top, 4)
                 Spacer(minLength: 0)
                 portraitBottomBar
             }
@@ -98,7 +96,7 @@ struct ContentView: View {
             settingsMenu
         }
         .padding(.horizontal, 16)
-        .frame(height: 48)
+        .frame(height: 40)
     }
 
     private var portraitBottomBar: some View {
@@ -110,7 +108,8 @@ struct ContentView: View {
             flipButton
         }
         .padding(.horizontal, 30)
-        .padding(.bottom, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
     }
 
     private var landscapeControlColumn: some View {

@@ -13,11 +13,11 @@ struct ManualControlsView: View {
         .animation(.easeOut(duration: 0.18), value: model.selectedControl)
     }
 
-    /// 縦向き：プレビューの下側に重ねる横長のパネル
+    /// 縦向き：プレビューとシャッターのあいだに置く、詰めたパネル
     private var bottomLayout: some View {
-        VStack(spacing: 4) {
-            ExposureMeterView(offset: model.meterOffset, mode: model.meterMode, onModeTap: model.cycleMeterMode)
-                .padding(.vertical, 4)
+        VStack(spacing: 2) {
+            ExposureMeterView(offset: model.meterOffset, mode: model.meterMode, onModeTap: model.cycleMeterMode,
+                              dense: true)
             exposureInfoRow
             if let control = model.selectedControl {
                 dialRow(for: control)
@@ -29,8 +29,6 @@ struct ManualControlsView: View {
                 }
             }
         }
-        .padding(.vertical, 6)
-        .background(.black.opacity(0.55))
     }
 
     /// 横向き：プレビューの横に置く縦長のパネル
@@ -114,6 +112,10 @@ struct ManualControlsView: View {
         let available = model.isAvailable(control)
         return Button {
             model.selectedControl = selected ? nil : control
+            // 縦画面ではダイヤルの下に説明を出す場所がないので、選んだときに一度だけ知らせる
+            if !selected, !isSidePanel, control == .whiteBalance || control == .focus {
+                model.showToast(tapHint(for: control))
+            }
         } label: {
             VStack(spacing: 2) {
                 Text(control == .whiteBalance ? model.whiteBalanceTitle : control.title)
@@ -125,7 +127,7 @@ struct ManualControlsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity, minHeight: 40)
+            .frame(maxWidth: .infinity, minHeight: isSidePanel ? 40 : 36)
             .background(selected ? Color.white.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
@@ -135,15 +137,19 @@ struct ManualControlsView: View {
         .accessibilityLabel("\(control.title) \(model.valueText(for: control))")
     }
 
+    private func tapHint(for control: ManualControl) -> String {
+        control == .whiteBalance
+            ? "プレビューの白い所をタップすると、そこを白に合わせます"
+            : "プレビューをタップすると、そこにピントを合わせます"
+    }
+
     @ViewBuilder
     private func dialRow(for control: ManualControl) -> some View {
         VStack(spacing: 2) {
             dial(for: control)
-                .frame(height: 48)
-            if control == .whiteBalance || control == .focus {
-                Text(control == .whiteBalance
-                     ? "プレビューの白い所をタップすると、そこを白に合わせます"
-                     : "プレビューをタップすると、そこにピントを合わせます")
+                .frame(height: isSidePanel ? 48 : 40)
+            if isSidePanel, control == .whiteBalance || control == .focus {
+                Text(tapHint(for: control))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)

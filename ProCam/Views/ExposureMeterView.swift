@@ -9,6 +9,8 @@ struct ExposureMeterView: View {
     var onModeTap: () -> Void = {}
     /// 幅の狭い場所（横向き画面のサイドパネル）用に、数字を上・バーを下に並べる
     var compact = false
+    /// 高さを詰めた形（縦画面で、プレビューとシャッターのあいだに収めるとき）
+    var dense = false
 
     private static let span: Double = 3
 
@@ -52,6 +54,30 @@ struct ExposureMeterView: View {
                     .padding(.horizontal, 6)
                     meterBar
                 }
+            } else if dense {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(stateText)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(color)
+                            modeButton
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(valueText)
+                                .font(.system(size: 20, weight: .bold, design: .monospaced))
+                                .foregroundStyle(color)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            Text("EV")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                    .frame(width: 104, alignment: .leading)
+                    meterBar
+                }
+                .padding(.horizontal, 14)
             } else {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -98,7 +124,7 @@ struct ExposureMeterView: View {
         Canvas { context, size in
             draw(in: &context, size: size)
         }
-        .frame(height: 52)
+        .frame(height: dense ? 40 : 52)
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize) {
@@ -108,8 +134,9 @@ struct ExposureMeterView: View {
         func x(_ v: Double) -> CGFloat { inset + CGFloat((v + span) / (span * 2)) * width }
 
         // 帯
-        let trackTop: CGFloat = 6
-        let trackHeight: CGFloat = 16
+        let short = size.height < 48
+        let trackTop: CGFloat = short ? 3 : 6
+        let trackHeight: CGFloat = short ? 12 : 16
         let track = Path(roundedRect: CGRect(x: inset, y: trackTop, width: width, height: trackHeight), cornerRadius: 4)
         context.fill(track, with: .color(.white.opacity(0.14)))
 
@@ -156,7 +183,7 @@ struct ExposureMeterView: View {
                     Text(label)
                         .font(.system(size: 11, weight: n == 0 ? .bold : .medium, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.85)),
-                    at: CGPoint(x: x(v), y: tickTop + 18)
+                    at: CGPoint(x: x(v), y: tickTop + (short ? 15 : 18))
                 )
             }
         }
