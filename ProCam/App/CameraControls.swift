@@ -44,7 +44,7 @@ final class CameraControls: NSObject {
 
         // シャッタースピード
         shutterStops = model.shutterStops
-        let shutter = AVCaptureIndexPicker("シャッター", symbolName: "timer",
+        let shutter = AVCaptureIndexPicker("シャッター", symbolName: "camera.shutter.button",
                                            localizedIndexTitles: shutterStops.map(ExposureScale.shutterLabel))
         shutter.setActionQueue(.main) { [weak self] index in
             MainActor.assumeIsolated { self?.selectShutter(at: index) }

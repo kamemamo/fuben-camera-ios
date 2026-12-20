@@ -239,7 +239,7 @@ final class CameraService: NSObject, @unchecked Sendable {
             let old = manual
             manual = new
             if old.iso != new.iso || old.shutter != new.shutter { applyExposure() }
-            if old.temperature != new.temperature { applyWhiteBalance() }
+            if old.temperature != new.temperature || old.tint != new.tint { applyWhiteBalance() }
             if old.lensPosition != new.lensPosition { applyFocus() }
         }
     }
@@ -279,7 +279,7 @@ final class CameraService: NSObject, @unchecked Sendable {
     private func applyWhiteBalance() {
         withLockedDevice { device in
             if let kelvin = manual.temperature, device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
-                var gains = device.deviceWhiteBalanceGains(for: .init(temperature: kelvin, tint: 0))
+                var gains = device.deviceWhiteBalanceGains(for: .init(temperature: kelvin, tint: manual.tint))
                 let maxGain = device.maxWhiteBalanceGain
                 gains.redGain = clamp(gains.redGain, 1, maxGain)
                 gains.greenGain = clamp(gains.greenGain, 1, maxGain)
@@ -299,6 +299,47 @@ final class CameraService: NSObject, @unchecked Sendable {
                 device.focusMode = .continuousAutoFocus
             }
         }
+    }
+
+    // MARK: - タップした所を白にする
+
+    /// point（プレビューの左上 (0,0)〜右下 (1,1)）の色が白（無彩色）になる色温度とティントを求める。
+    /// いまのゲインで写った色の偏りを、赤と青のゲインで打ち消す
+    func whitePoint(at point: CGPoint, completion: @escaping @Sendable (WhitePointResult) -> Void) {
+        analyzer.requestSample(at: point) { [weak self] sample in
+            guard let self else { return }
+            sessionQueue.async {
+                completion(self.computeWhitePoint(from: sample))
+            }
+        }
+    }
+
+    private func computeWhitePoint(from sample: ColorSample?) -> WhitePointResult {
+        guard let sample, let device = deviceInput?.device else { return .failed }
+        // 飛んでいる色は本当の比がわからない
+        if sample.maximum.max() > 0.97 { return .tooBright }
+        // ガンマを外して光の量に直す
+        let linear = SIMD3(pow(sample.average.x, 2.2), pow(sample.average.y, 2.2), pow(sample.average.z, 2.2))
+        if linear.min() < 0.004 { return .tooDark }
+
+        let current = device.deviceWhiteBalanceGains
+        var gains = AVCaptureDevice.WhiteBalanceGains(
+            redGain: current.redGain * linear.y / linear.x,
+            greenGain: current.greenGain,
+            blueGain: current.blueGain * linear.y / linear.z
+        )
+        // ゲインは 1 以上でなければならないので、いちばん小さいものを 1 にそろえる
+        let smallest = min(gains.redGain, gains.greenGain, gains.blueGain)
+        gains.redGain /= smallest
+        gains.greenGain /= smallest
+        gains.blueGain /= smallest
+        let maxGain = device.maxWhiteBalanceGain
+        gains.redGain = clamp(gains.redGain, 1, maxGain)
+        gains.greenGain = clamp(gains.greenGain, 1, maxGain)
+        gains.blueGain = clamp(gains.blueGain, 1, maxGain)
+
+        let values = device.temperatureAndTintValues(for: gains)
+        return .success(temperature: clamp(values.temperature, 2500, 9000), tint: clamp(values.tint, -150, 150))
     }
 
     // MARK: - タップでピント

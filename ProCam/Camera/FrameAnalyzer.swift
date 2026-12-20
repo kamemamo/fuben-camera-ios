@@ -23,6 +23,18 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var _options = Options()
     private var _onResult: (@Sendable (FrameAnalysis) -> Void)?
     private var lastTime: CFTimeInterval = 0
+    private var _sampleRequest: SampleRequest?
+
+    /// 色を読む場所（画像の左上が (0,0)、右下が (1,1)）と、読んだ色を渡す先
+    private struct SampleRequest {
+        let point: CGPoint
+        let completion: @Sendable (ColorSample?) -> Void
+    }
+
+    /// 次のフレームで、point のまわりの色を読む
+    func requestSample(at point: CGPoint, completion: @escaping @Sendable (ColorSample?) -> Void) {
+        lock.withLock { _sampleRequest = SampleRequest(point: point, completion: completion) }
+    }
 
     /// 色管理をしない（映像の値そのままで測る）
     private let context = CIContext(options: [
@@ -43,6 +55,16 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     func captureOutput(_ output: AVCaptureOutput,
                        didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
+        if let request = lock.withLock({ () -> SampleRequest? in
+            defer { _sampleRequest = nil }
+            return _sampleRequest
+        }) {
+            let sample = CMSampleBufferGetImageBuffer(sampleBuffer).flatMap {
+                colorSample(of: CIImage(cvPixelBuffer: $0), at: request.point)
+            }
+            request.completion(sample)
+        }
+
         let options = self.options
         guard options.histogram || options.peaking else { return }
         let now = CACurrentMediaTime()
@@ -58,6 +80,30 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         if options.histogram { result.histogram = histogram(of: image) }
         if options.peaking { result.peaking = peaking(of: image) }
         onResult?(result)
+    }
+
+    /// point のまわり（短い辺の 3% 四方）の色の平均と最大
+    private func colorSample(of image: CIImage, at point: CGPoint) -> ColorSample? {
+        let extent = image.extent
+        let size = max(4, min(extent.width, extent.height) * 0.03)
+        // CIImage は左下が原点なので、上下を入れ替える
+        let center = CGPoint(x: extent.minX + point.x * extent.width,
+                             y: extent.minY + (1 - point.y) * extent.height)
+        let rect = CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)
+            .intersection(extent)
+        guard !rect.isEmpty else { return nil }
+
+        func read(_ filter: String) -> SIMD3<Float> {
+            let output = image.applyingFilter(filter, parameters: [kCIInputExtentKey: CIVector(cgRect: rect)])
+            var pixel = [Float](repeating: 0, count: 4)
+            pixel.withUnsafeMutableBytes { buffer in
+                guard let base = buffer.baseAddress else { return }
+                context.render(output, toBitmap: base, rowBytes: 4 * MemoryLayout<Float>.size,
+                               bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+            }
+            return SIMD3(pixel[0], pixel[1], pixel[2])
+        }
+        return ColorSample(average: read("CIAreaAverage"), maximum: read("CIAreaMaximum"))
     }
 
     private func histogram(of image: CIImage) -> Histogram? {

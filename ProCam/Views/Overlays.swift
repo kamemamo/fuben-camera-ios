@@ -83,9 +83,14 @@ struct FocusMarkerView: View {
     @State private var visible = true
 
     var body: some View {
-        Rectangle()
-            .stroke(.yellow, lineWidth: 1.5)
-            .frame(width: 72, height: 72)
+        // ピントは黄色の四角、WB は色を測る範囲を示す白い丸
+        Group {
+            if marker.kind == .whiteBalance {
+                Circle().stroke(.white, lineWidth: 2).frame(width: 44, height: 44)
+            } else {
+                Rectangle().stroke(.yellow, lineWidth: 1.5).frame(width: 72, height: 72)
+            }
+        }
             .scaleEffect(appeared ? 1 : 1.35)
             .opacity(visible ? 1 : 0)
             .position(marker.point)

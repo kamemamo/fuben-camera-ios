@@ -63,9 +63,25 @@ struct ManualSettings: Equatable, Sendable {
     var iso: Float?
     var shutter: Double?
     var temperature: Float?
+    /// 緑〜マゼンタのずれ。タップした所を白にしたときに決まる（ふだんは 0）
+    var tint: Float = 0
     var lensPosition: Float?
 
     var isFullManualExposure: Bool { iso != nil && shutter != nil }
+}
+
+/// 映像の一部の色（値は 0〜1、ガンマのかかったまま）
+struct ColorSample: Sendable {
+    var average: SIMD3<Float>
+    var maximum: SIMD3<Float>
+}
+
+/// タップした所を白にした結果
+enum WhitePointResult: Sendable {
+    case success(temperature: Float, tint: Float)
+    case tooBright
+    case tooDark
+    case failed
 }
 
 /// カメラを切り替えたときに UI へ伝える情報

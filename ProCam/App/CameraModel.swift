@@ -19,7 +19,9 @@ enum ManualControl: String, CaseIterable, Identifiable {
 }
 
 struct FocusMarker: Equatable {
+    enum Kind { case focus, whiteBalance }
     let point: CGPoint
+    var kind: Kind = .focus
     let id = UUID()
 }
 
@@ -257,14 +259,57 @@ final class CameraModel: ObservableObject {
     }
 
     /// プレビュー上の点をタップしたとき（point はプレビューの座標）
-    /// タップした所に一度だけピントを合わせ、合った位置で手動に固定する
+    /// タップした所に一度だけピントを合わせ、合った位置で手動に固定する。
+    /// WB を選んでいるときは、タップした所を白にする
     func tapPreview(at point: CGPoint) {
+        if selectedControl == .whiteBalance {
+            setWhitePoint(at: point)
+            return
+        }
         guard let layer = previewLayer, capabilities.supportsManualFocus else { return }
         let devicePoint = layer.captureDevicePointConverted(fromLayerPoint: point)
         service.focusOnce(at: devicePoint) { [weak self] position in
             Task { @MainActor in self?.setLensPosition(position) }
         }
         focusMarker = FocusMarker(point: point)
+    }
+
+    private func setWhitePoint(at point: CGPoint) {
+        guard let layer = previewLayer, capabilities.supportsManualWhiteBalance else { return }
+        let size = layer.bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        // ピーキング用の映像はプレビューと同じ向き・同じ縦横比なので、割合の位置がそのまま使える
+        let normalized = CGPoint(x: point.x / size.width, y: point.y / size.height)
+        focusMarker = FocusMarker(point: point, kind: .whiteBalance)
+        service.whitePoint(at: normalized) { [weak self] result in
+            Task { @MainActor in self?.applyWhitePoint(result) }
+        }
+    }
+
+    private func applyWhitePoint(_ result: WhitePointResult) {
+        switch result {
+        case let .success(temperature, tint):
+            var m = manual
+            m.temperature = (temperature / 10).rounded() * 10
+            m.tint = tint.rounded()
+            updateManual(m)
+            showToast("タップした所を白にしました（\(Int(m.temperature ?? 0))K・ティント \(Self.tintText(m.tint))）")
+        case .tooBright:
+            showToast("明るすぎて色を測れません。白い所が飛ばない明るさにしてからタップしてください。")
+        case .tooDark:
+            showToast("暗すぎて色を測れません。もっと明るい白い所をタップしてください。")
+        case .failed:
+            showToast("色を読み取れませんでした。")
+        }
+    }
+
+    static func tintText(_ tint: Float) -> String {
+        abs(tint) < 0.5 ? "0" : String(format: "%+.0f", tint)
+    }
+
+    /// WB の項目名。ティントが 0 でないときはそれも出す
+    var whiteBalanceTitle: String {
+        abs(manual.tint) < 0.5 ? "WB" : "WB ティント\(Self.tintText(manual.tint))"
     }
 
     func openPhotos() {

@@ -115,7 +115,7 @@ struct ManualControlsView: View {
             model.selectedControl = selected ? nil : control
         } label: {
             VStack(spacing: 2) {
-                Text(control.title)
+                Text(control == .whiteBalance ? model.whiteBalanceTitle : control.title)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                 Text(model.valueText(for: control))
@@ -136,9 +136,18 @@ struct ManualControlsView: View {
 
     @ViewBuilder
     private func dialRow(for control: ManualControl) -> some View {
-        dial(for: control)
-            .frame(height: 48)
-            .padding(.horizontal, isSidePanel ? 4 : 12)
+        VStack(spacing: 2) {
+            dial(for: control)
+                .frame(height: 48)
+            if control == .whiteBalance {
+                Text("プレビューの白い所をタップすると、そこを白に合わせます")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(.horizontal, isSidePanel ? 4 : 12)
     }
 
     @ViewBuilder
