@@ -192,6 +192,16 @@ struct ContentView: View {
                 UnavailablePlaceholder()
             }
 
+            // レンズを切り替えるあいだは、直前の映像をぼかして残す
+            if let snapshot = model.switchSnapshot {
+                Image(decorative: snapshot, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 6)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+
             if let peaking = model.peakingImage {
                 Image(decorative: peaking, scale: 1)
                     .resizable()

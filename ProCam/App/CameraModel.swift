@@ -66,6 +66,8 @@ final class CameraModel: ObservableObject {
     // 表示
     @Published private(set) var histogram: Histogram?
     @Published private(set) var peakingImage: CGImage?
+    /// レンズを切り替えるあいだ、プレビューに残しておく直前の映像
+    @Published private(set) var switchSnapshot: CGImage?
     @Published private(set) var lastThumbnail: UIImage?
     @Published private(set) var shutterBlink = false
     @Published private(set) var focusMarker: FocusMarker?
@@ -127,6 +129,9 @@ final class CameraModel: ObservableObject {
         }
         service.onAnalysis = { [weak self] analysis in
             Task { @MainActor in self?.apply(analysis) }
+        }
+        service.onSwitchSnapshot = { [weak self] image in
+            Task { @MainActor in self?.showSwitchSnapshot(image) }
         }
         service.onFailure = { [weak self] message in
             Task { @MainActor in self?.showToast(message) }
@@ -247,6 +252,20 @@ final class CameraModel: ObservableObject {
             showToast(message)
         } else if let note = result.note {
             showToast(note)
+        }
+    }
+
+    private var snapshotTimeout: Task<Void, Never>?
+
+    private func showSwitchSnapshot(_ image: CGImage?) {
+        withAnimation(.easeOut(duration: image == nil ? 0.2 : 0)) { switchSnapshot = image }
+        snapshotTimeout?.cancel()
+        guard image != nil else { return }
+        // 新しい映像の知らせが来なくても、長く残さない
+        snapshotTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            self?.showSwitchSnapshot(nil)
         }
     }
 

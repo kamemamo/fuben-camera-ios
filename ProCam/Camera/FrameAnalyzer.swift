@@ -24,6 +24,18 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var _onResult: (@Sendable (FrameAnalysis) -> Void)?
     private var lastTime: CFTimeInterval = 0
     private var _sampleRequest: SampleRequest?
+    private var _snapshotRequest: (@Sendable (CGImage?) -> Void)?
+    private var _settle: (remaining: Int, completion: @Sendable () -> Void)?
+
+    /// 次のフレームを画像にして渡す（レンズを切り替えるあいだ、プレビューに残しておくため）
+    func requestSnapshot(completion: @escaping @Sendable (CGImage?) -> Void) {
+        lock.withLock { _snapshotRequest = completion }
+    }
+
+    /// これから count 枚のフレームが届いたら知らせる（新しいカメラの映像がそろったことを知るため）
+    func notifyAfterFrames(_ count: Int, completion: @escaping @Sendable () -> Void) {
+        lock.withLock { _settle = (count, completion) }
+    }
 
     /// 色を読む場所（画像の左上が (0,0)、右下が (1,1)）と、読んだ色を渡す先
     private struct SampleRequest {
@@ -65,6 +77,25 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             request.completion(sample)
         }
 
+        if let completion = lock.withLock({ () -> (@Sendable (CGImage?) -> Void)? in
+            defer { _snapshotRequest = nil }
+            return _snapshotRequest
+        }) {
+            completion(CMSampleBufferGetImageBuffer(sampleBuffer).flatMap(snapshot(of:)))
+        }
+        if let settled = lock.withLock({ () -> (@Sendable () -> Void)? in
+            guard var settle = _settle else { return nil }
+            settle.remaining -= 1
+            if settle.remaining > 0 {
+                _settle = settle
+                return nil
+            }
+            _settle = nil
+            return settle.completion
+        }) {
+            settled()
+        }
+
         let options = self.options
         guard options.histogram || options.peaking else { return }
         let now = CACurrentMediaTime()
@@ -80,6 +111,13 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         if options.histogram { result.histogram = histogram(of: image) }
         if options.peaking { result.peaking = peaking(of: image) }
         onResult?(result)
+    }
+
+    private func snapshot(of pixelBuffer: CVPixelBuffer) -> CGImage? {
+        let full = CIImage(cvPixelBuffer: pixelBuffer)
+        let scale = min(1, 720 / full.extent.width)
+        let image = full.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        return context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: deviceRGB)
     }
 
     /// point のまわり（短い辺の 3% 四方）の色の平均と最大

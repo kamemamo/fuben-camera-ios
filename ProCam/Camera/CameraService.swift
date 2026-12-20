@@ -15,6 +15,8 @@ final class CameraService: NSObject, @unchecked Sendable {
         get { analyzer.onResult }
         set { analyzer.onResult = newValue }
     }
+    /// レンズを切り替える直前の映像（nil は「新しいレンズの映像がそろったので消してよい」）
+    var onSwitchSnapshot: (@Sendable (CGImage?) -> Void)?
     /// カメラを使えなかったとき
     var onFailure: (@Sendable (String) -> Void)?
 
@@ -135,6 +137,9 @@ final class CameraService: NSObject, @unchecked Sendable {
             onFailure?("カメラを開けませんでした：\(error.localizedDescription)")
         }
 
+        // 映像が流れ始める前に手動の値を入れておく（自動の明るさで始まって、ずれて見えないように）
+        applyFocus(); applyExposure(); applyWhiteBalance()
+
         if let connection = videoOutput.connection(with: .video) {
             if connection.isVideoRotationAngleSupported(analysisRotation) { connection.videoRotationAngle = analysisRotation }
             if connection.isVideoMirroringSupported {
@@ -154,6 +159,7 @@ final class CameraService: NSObject, @unchecked Sendable {
         if let largest { photoOutput.maxPhotoDimensions = largest }
 
         observeSubjectArea(of: current)
+        // セッションの設定でカメラの形式が変わると値が戻ることがあるので、もう一度入れる
         applyFocus(); applyExposure(); applyWhiteBalance()
 
         let state = DeviceState(
@@ -218,7 +224,7 @@ final class CameraService: NSObject, @unchecked Sendable {
     func selectLens(id: String) {
         sessionQueue.async { [self] in
             guard deviceInput?.device.uniqueID != id, let device = AVCaptureDevice(uniqueID: id) else { return }
-            switchTo(device: device)
+            switchKeepingPreview(to: device)
         }
     }
 
@@ -228,8 +234,38 @@ final class CameraService: NSObject, @unchecked Sendable {
             let list = Self.lensDevices(position: next)
             guard let device = list.first(where: { $0.device.deviceType == .builtInWideAngleCamera })?.device ?? list.first?.device
             else { return }
-            switchTo(device: device)
+            switchKeepingPreview(to: device)
         }
+    }
+
+    /// 切り替えのたびに増やす。古い切り替えの続きを捨てるため
+    private var switchGeneration = 0
+
+    /// 切り替え直前の映像をプレビューに残してからカメラをつなぎ替え、
+    /// 新しいカメラの映像がそろったら残した映像を消してもらう（途中で画面が黒くならないように）
+    private func switchKeepingPreview(to device: AVCaptureDevice) {
+        switchGeneration += 1
+        let generation = switchGeneration
+        guard session.isRunning else {
+            switchTo(device: device)
+            return
+        }
+        var started = false
+        let start = { [self] in
+            guard !started, generation == switchGeneration else { return }
+            started = true
+            switchTo(device: device)
+            analyzer.notifyAfterFrames(4) { [weak self] in
+                self?.onSwitchSnapshot?(nil)
+            }
+        }
+        analyzer.requestSnapshot { [weak self] image in
+            guard let self else { return }
+            onSwitchSnapshot?(image)
+            sessionQueue.async { start() }
+        }
+        // 映像が届かないときも切り替えは進める
+        sessionQueue.asyncAfter(deadline: .now() + .milliseconds(250)) { start() }
     }
 
     // MARK: - マニュアル設定
