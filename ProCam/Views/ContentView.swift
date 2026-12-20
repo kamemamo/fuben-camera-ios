@@ -218,7 +218,6 @@ struct ContentView: View {
 
     private var modePicker: some View {
         HStack(spacing: 28) {
-            modeButton("オート", mode: .auto)
             modeButton("マニュアル", mode: .manual)
             if model.multiLensCount >= 2 {
                 modeButton(model.multiLensTitle, mode: .multiLens)

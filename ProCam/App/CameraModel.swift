@@ -21,7 +21,7 @@ enum ManualControl: String, CaseIterable, Identifiable {
 
 /// 撮影モード
 enum ShootingMode: String, CaseIterable, Identifiable {
-    case auto, manual, multiLens
+    case manual, multiLens
 
     var id: String { rawValue }
 }
@@ -65,7 +65,7 @@ final class CameraModel: ObservableObject {
     }
 
     // 撮影モード
-    @Published private(set) var mode: ShootingMode = .auto
+    @Published private(set) var mode: ShootingMode = .manual
     /// 同時撮影できるレンズの数（0 ならこの iPhone では使えない）
     @Published private(set) var multiLensCount = 0
     /// いま複数レンズを束ねたカメラにつながっているか
