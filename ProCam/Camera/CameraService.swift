@@ -67,6 +67,34 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - 画像処理
+
+    /// 画像処理を最小にする（合成なし・全体に同じトーンカーブ）。
+    /// 手動で決めた露出が、そのまま写真に出るようにするため
+    private var minimalProcessing = true
+
+    func setMinimalProcessing(_ on: Bool) {
+        sessionQueue.async { [self] in
+            minimalProcessing = on
+            applyProcessing()
+        }
+    }
+
+    private func applyProcessing() {
+        let minimal = minimalProcessing
+        withLockedDevice { device in
+            // 場所ごとに明るさを変えるトーンマッピングをやめ、画面全体に同じカーブをかける
+            if device.activeFormat.isGlobalToneMappingSupported {
+                device.isGlobalToneMappingEnabled = minimal
+            }
+            // 明暗差の大きい場面で自動で入るビデオ HDR を止める
+            device.automaticallyAdjustsVideoHDREnabled = !minimal
+            if minimal, device.activeFormat.isVideoHDRSupported {
+                device.isVideoHDREnabled = false
+            }
+        }
+    }
+
     // MARK: - カメラコントロール
 
     /// カメラコントロール（側面のボタン）に出す項目を付け替える。
@@ -138,7 +166,7 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
 
         // 映像が流れ始める前に手動の値を入れておく（自動の明るさで始まって、ずれて見えないように）
-        applyFocus(); applyExposure(); applyWhiteBalance()
+        applyFocus(); applyExposure(); applyWhiteBalance(); applyProcessing()
 
         if let connection = videoOutput.connection(with: .video) {
             if connection.isVideoRotationAngleSupported(analysisRotation) { connection.videoRotationAngle = analysisRotation }
@@ -160,7 +188,7 @@ final class CameraService: NSObject, @unchecked Sendable {
 
         observeSubjectArea(of: current)
         // セッションの設定でカメラの形式が変わると値が戻ることがあるので、もう一度入れる
-        applyFocus(); applyExposure(); applyWhiteBalance()
+        applyFocus(); applyExposure(); applyWhiteBalance(); applyProcessing()
 
         let state = DeviceState(
             device: current,
@@ -504,11 +532,15 @@ final class CameraService: NSObject, @unchecked Sendable {
         var note: String?
         var rawType: OSType?
         if format.needsRAW {
-            rawType = preferProRAW ? (proRAW ?? bayer) : (bayer ?? proRAW)
+            // ProRAW は複数枚を合成するので、処理を最小にするときは通常の（Bayer）RAW を使う
+            let wantsProRAW = preferProRAW && !minimalProcessing
+            rawType = wantsProRAW ? (proRAW ?? bayer) : (bayer ?? proRAW)
             if rawType == nil {
                 note = "このカメラでは RAW を使えないため HEIF で保存しました"
-            } else if preferProRAW, proRAW == nil {
+            } else if wantsProRAW, proRAW == nil {
                 note = "このカメラは ProRAW 非対応のため、通常の RAW で保存しました"
+            } else if !wantsProRAW, bayer == nil {
+                note = "このカメラは通常の RAW 非対応のため、ProRAW で保存しました"
             }
         }
 
@@ -530,7 +562,12 @@ final class CameraService: NSObject, @unchecked Sendable {
             settings.photoQualityPrioritization = .speed
         } else {
             settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
-            settings.photoQualityPrioritization = .quality
+            // .quality は Smart HDR や Deep Fusion などで複数枚を合成する。.speed は 1 枚だけ
+            settings.photoQualityPrioritization = minimalProcessing ? .speed : .quality
+        }
+        if minimalProcessing, photoOutput.isContentAwareDistortionCorrectionSupported {
+            // 超広角のゆがみを写っている物に合わせて直す処理も止める
+            settings.isAutoContentAwareDistortionCorrectionEnabled = false
         }
 
         if let previewType = settings.availablePreviewPhotoPixelFormatTypes.first {

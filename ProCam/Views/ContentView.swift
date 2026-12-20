@@ -161,8 +161,12 @@ struct ContentView: View {
                     Text(mode.title).tag(mode)
                 }
             }
-            Section("RAW") {
+            Section("画像処理") {
+                Toggle("処理を最小にする（HDR 合成なし）", isOn: $model.minimalProcessing)
+            }
+            Section(model.minimalProcessing ? "RAW（処理を最小にするときは通常の RAW）" : "RAW") {
                 Toggle("ProRAW を優先", isOn: $model.preferProRAW)
+                    .disabled(model.minimalProcessing)
             }
         } label: {
             Image(systemName: "slider.horizontal.3")

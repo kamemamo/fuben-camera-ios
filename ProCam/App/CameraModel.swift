@@ -58,6 +58,13 @@ final class CameraModel: ObservableObject {
         didSet { defaults.set(showPeaking, forKey: "showPeaking"); updateAnalysis() }
     }
 
+    /// 画像処理を最小にする（HDR 合成などをしない）
+    @Published var minimalProcessing: Bool {
+        didSet {
+            defaults.set(minimalProcessing, forKey: "minimalProcessing")
+            service.setMinimalProcessing(minimalProcessing)
+        }
+    }
     @Published var meterMode: MeterMode {
         didSet { defaults.set(meterMode.rawValue, forKey: "meterMode"); updateAnalysis() }
     }
@@ -104,6 +111,8 @@ final class CameraModel: ObservableObject {
         showHistogram = defaults.object(forKey: "showHistogram") as? Bool ?? false
         showPeaking = defaults.object(forKey: "showPeaking") as? Bool ?? false
         meterMode = MeterMode(rawValue: defaults.string(forKey: "meterMode") ?? "") ?? .centerWeighted
+        minimalProcessing = defaults.object(forKey: "minimalProcessing") as? Bool ?? true
+        service.setMinimalProcessing(minimalProcessing)
     }
 
     // MARK: - 起動
