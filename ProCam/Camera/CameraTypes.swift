@@ -39,6 +39,8 @@ struct DeviceCapabilities: Equatable, Sendable {
     var supportsManualWhiteBalance = true
     var supportsProRAW = false
     var supportsBayerRAW = false
+    /// レンズの F 値（iPhone は絞りが固定なので変えられない）
+    var aperture: Float = 0
 
     var supportsAnyRAW: Bool { supportsProRAW || supportsBayerRAW }
 }

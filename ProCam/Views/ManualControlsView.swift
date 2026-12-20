@@ -12,6 +12,7 @@ struct ManualControlsView: View {
                     .padding(.vertical, 4)
                     .transition(.opacity)
             }
+            exposureInfoRow
             if let control = model.selectedControl {
                 dialRow(for: control)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -26,6 +27,32 @@ struct ManualControlsView: View {
         .background(.black.opacity(0.55))
         .animation(.easeOut(duration: 0.18), value: model.selectedControl)
         .animation(.easeOut(duration: 0.18), value: model.manual.isFullManualExposure)
+    }
+
+    /// F 値と露出値（EV）。F 値・SS・ISO の関係を数字で確かめるための行
+    private var exposureInfoRow: some View {
+        HStack(spacing: 0) {
+            infoItem(title: "F値（固定）",
+                     value: model.capabilities.aperture > 0 ? String(format: "f/%.2g", model.capabilities.aperture) : "--")
+            infoItem(title: "設定 EV",
+                     value: model.settingsEV.map { String(format: "%.1f", $0) } ?? "--")
+            infoItem(title: "被写体 EV",
+                     value: model.sceneEV.map { String(format: "%.1f", $0) } ?? "--")
+        }
+        .padding(.horizontal, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func infoItem(title: String, value: String) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+            Text(value)
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func chip(_ control: ManualControl) -> some View {

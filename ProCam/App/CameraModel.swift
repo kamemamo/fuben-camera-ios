@@ -268,6 +268,22 @@ final class CameraModel: ObservableObject {
     var currentTemperature: Float { manual.temperature ?? readout.temperature }
     var currentLensPosition: Float { manual.lensPosition ?? readout.lensPosition }
 
+    /// 設定の露出値（ISO 100 換算）。EV = log2(F² / SS) − log2(ISO / 100)。
+    /// 大きいほど取り込む光が少ない設定（晴天の屋外は 15 前後、明るい室内は 7 前後）
+    var settingsEV: Double? {
+        let f = Double(capabilities.aperture)
+        let t = currentShutter
+        let iso = Double(currentISO)
+        guard f > 0, t > 0, iso > 0 else { return nil }
+        return log2(f * f / t) - log2(iso / 100)
+    }
+
+    /// 被写体の明るさ（EV）。設定の EV に露出計のずれを足したもの。
+    /// 写真が 1 段明るすぎるなら、被写体は設定より 1 EV 明るい
+    var sceneEV: Double? {
+        settingsEV.map { $0 + Double(readout.meterOffset) }
+    }
+
     func setBias(_ value: Float) {
         var m = manual
         m.bias = value

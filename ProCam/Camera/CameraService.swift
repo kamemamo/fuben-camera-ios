@@ -149,7 +149,8 @@ final class CameraService: NSObject, @unchecked Sendable {
             supportsManualFocus: device.isLockingFocusWithCustomLensPositionSupported,
             supportsManualWhiteBalance: device.isLockingWhiteBalanceWithCustomDeviceGainsSupported,
             supportsProRAW: raw.contains { AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) },
-            supportsBayerRAW: raw.contains { AVCapturePhotoOutput.isBayerRAWPixelFormat($0) }
+            supportsBayerRAW: raw.contains { AVCapturePhotoOutput.isBayerRAWPixelFormat($0) },
+            aperture: device.lensAperture
         )
     }
 
