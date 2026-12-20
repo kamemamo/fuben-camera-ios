@@ -3,23 +3,15 @@ import Photos
 import UIKit
 import UniformTypeIdentifiers
 
-/// 1 回の撮影を受け持ち、写真ライブラリへ保存する。
-/// 3 レンズ同時撮影では、レンズごとに 1 枚ずつ届いた写真をまとめて保存する。
+/// 1 回の撮影を受け持ち、写真ライブラリへ保存する
 final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
-    private struct ProcessedPhoto {
-        let data: Data
-        /// 並べ順（超広角 → 広角 → 望遠）
-        let order: Int
-    }
-
     private let note: String?
     private let onWillCapture: @Sendable () -> Void
     private let completion: @Sendable (CaptureResult) -> Void
 
     private var rawData: Data?
-    private var processed: [ProcessedPhoto] = []
+    private var processedData: Data?
     private var thumbnail: UIImage?
-    private var thumbnailIsWide = false
     private var errorMessage: String?
 
     init(note: String?,
@@ -36,24 +28,18 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         if let error {
-            // 同時撮影では 1 枚失敗しても、ほかのレンズの写真は保存する
             errorMessage = "撮影に失敗しました：\(error.localizedDescription)"
             return
         }
-        guard let data = photo.fileDataRepresentation() else { return }
         if photo.isRawPhoto {
-            rawData = data
+            rawData = photo.fileDataRepresentation()
         } else {
-            processed.append(ProcessedPhoto(data: data, order: Self.order(of: photo.sourceDeviceType)))
+            processedData = photo.fileDataRepresentation()
         }
-
-        // サムネイルは 1×（広角）の写真を優先する
-        let isWide = photo.sourceDeviceType == .builtInWideAngleCamera
-        if thumbnail == nil || (isWide && !thumbnailIsWide), let cgImage = photo.previewCGImageRepresentation() {
+        if thumbnail == nil, let cgImage = photo.previewCGImageRepresentation() {
             let raw = photo.metadata[kCGImagePropertyOrientation as String] as? UInt32
             let orientation = raw.flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .right
             thumbnail = UIImage(cgImage: cgImage, scale: 1, orientation: UIImage.Orientation(orientation))
-            thumbnailIsWide = isWide
         }
     }
 
@@ -63,62 +49,44 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
         if let error, errorMessage == nil {
             errorMessage = "撮影に失敗しました：\(error.localizedDescription)"
         }
-        guard rawData != nil || !processed.isEmpty else {
-            finish(savedCount: 0)
+        guard errorMessage == nil, rawData != nil || processedData != nil else {
+            finish()
             return
         }
         save()
-    }
-
-    private static func order(of type: AVCaptureDevice.DeviceType?) -> Int {
-        switch type {
-        case .builtInUltraWideCamera?: 0
-        case .builtInWideAngleCamera?: 1
-        case .builtInTelephotoCamera?: 2
-        default: 3
-        }
     }
 
     private func save() {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [self] status in
             guard status == .authorized || status == .limited else {
                 errorMessage = "写真の保存が許可されていません。設定アプリで「写真」へのアクセスを許可してください。"
-                finish(savedCount: 0)
+                finish()
                 return
             }
-            let photos = processed.sorted { $0.order < $1.order }.map(\.data)
-            let raw = rawData
-            let count = raw != nil && photos.count == 1 ? 1 : photos.count + (raw == nil ? 0 : 1)
-
-            PHPhotoLibrary.shared().performChanges({
+            PHPhotoLibrary.shared().performChanges({ [self] in
+                let request = PHAssetCreationRequest.forAsset()
                 let rawOptions = PHAssetResourceCreationOptions()
                 rawOptions.uniformTypeIdentifier = UTType(AVFileType.dng.rawValue)?.identifier ?? AVFileType.dng.rawValue
-
-                if let raw, photos.count == 1 {
-                    // RAW+HEIF：HEIF を表に、RAW を対になる素材として 1 枚にまとめる
-                    let request = PHAssetCreationRequest.forAsset()
-                    request.addResource(with: .photo, data: photos[0], options: nil)
-                    request.addResource(with: .alternatePhoto, data: raw, options: rawOptions)
-                    return
-                }
-                // それ以外は 1 枚ずつ別の写真として保存する（同時撮影はレンズの順に並ぶ）
-                for data in photos {
-                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
-                }
-                if let raw {
-                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: raw, options: rawOptions)
+                if let processedData {
+                    request.addResource(with: .photo, data: processedData, options: nil)
+                    if let rawData {
+                        // RAW+HEIF：HEIF を表に、RAW を対になる素材として保存する
+                        request.addResource(with: .alternatePhoto, data: rawData, options: rawOptions)
+                    }
+                } else if let rawData {
+                    request.addResource(with: .photo, data: rawData, options: rawOptions)
                 }
             }, completionHandler: { [self] success, error in
                 if !success {
                     errorMessage = "写真の保存に失敗しました：\(error?.localizedDescription ?? "不明なエラー")"
                 }
-                finish(savedCount: success ? count : 0)
+                finish()
             })
         }
     }
 
-    private func finish(savedCount: Int) {
-        completion(CaptureResult(thumbnail: thumbnail, errorMessage: errorMessage, note: note, savedCount: savedCount))
+    private func finish() {
+        completion(CaptureResult(thumbnail: thumbnail, errorMessage: errorMessage, note: note))
     }
 }
 

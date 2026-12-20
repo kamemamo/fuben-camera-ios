@@ -116,19 +116,12 @@ final class CameraService: NSObject, @unchecked Sendable {
 
         guard let current = deviceInput?.device else { return }
 
-        // ProRAW・最大画素数・同時撮影の可否は、カメラを付けたあとに決める
-        let dimensions = current.activeFormat.supportedMaxPhotoDimensions.sorted {
+        // ProRAW と最大画素数はカメラを付けたあとに決める
+        photoOutput.isAppleProRAWEnabled = photoOutput.isAppleProRAWSupported
+        let largest = current.activeFormat.supportedMaxPhotoDimensions.max {
             Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height)
         }
-        if current.isVirtualDevice {
-            configureMultiLensCapture(current, dimensions: dimensions)
-        } else {
-            if photoOutput.isVirtualDeviceConstituentPhotoDeliveryEnabled {
-                photoOutput.isVirtualDeviceConstituentPhotoDeliveryEnabled = false
-            }
-            photoOutput.isAppleProRAWEnabled = photoOutput.isAppleProRAWSupported
-            if let largest = dimensions.last { photoOutput.maxPhotoDimensions = largest }
-        }
+        if let largest { photoOutput.maxPhotoDimensions = largest }
 
         observeSubjectArea(of: current)
         applyFocus(); applyExposure(); applyWhiteBalance()
@@ -136,71 +129,10 @@ final class CameraService: NSObject, @unchecked Sendable {
         let state = DeviceState(
             device: current,
             position: current.position,
-            // 3 レンズ同時撮影中はレンズ切り替えボタンを出さない
-            lenses: current.isVirtualDevice ? [] : Self.lensDevices(position: current.position).map { $0.option },
-            capabilities: capabilities(of: current),
-            isMultiLens: current.isVirtualDevice,
-            supportsMultiLensCapture: photoOutput.isVirtualDeviceConstituentPhotoDeliveryEnabled
+            lenses: Self.lensDevices(position: current.position).map { $0.option },
+            capabilities: capabilities(of: current)
         )
         onDeviceChanged?(state)
-    }
-
-    /// 複数のカメラを束ねたカメラ（トリプルカメラなど）で、全レンズ同時撮影を有効にする
-    private func configureMultiLensCapture(_ device: AVCaptureDevice, dimensions: [CMVideoDimensions]) {
-        // ProRAW を切ってから、同時撮影が使えるかを確かめる
-        photoOutput.isAppleProRAWEnabled = false
-        if let largest = dimensions.last { photoOutput.maxPhotoDimensions = largest }
-        if !photoOutput.isVirtualDeviceConstituentPhotoDeliverySupported, let smallest = dimensions.first {
-            // 最大画素数を下げれば使える場合がある
-            photoOutput.maxPhotoDimensions = smallest
-        }
-        if photoOutput.isVirtualDeviceConstituentPhotoDeliverySupported {
-            photoOutput.isVirtualDeviceConstituentPhotoDeliveryEnabled = true
-        }
-        print("[ProCam] 同時撮影: \(device.localizedName) レンズ\(device.constituentDevices.count)個 "
-              + "対応=\(photoOutput.isVirtualDeviceConstituentPhotoDeliverySupported) "
-              + "最大画素=\(photoOutput.maxPhotoDimensions.width)x\(photoOutput.maxPhotoDimensions.height)")
-
-        // プレビューは 1×（広角）の画角にする
-        withLockedDevice { device in
-            let wideFactor = device.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
-            device.videoZoomFactor = min(max(wideFactor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
-        }
-    }
-
-    // MARK: - 3 レンズ同時撮影
-
-    /// 3 レンズに入る前に使っていたカメラ（戻るときに使う）
-    private var deviceBeforeMultiLens: String?
-
-    /// 同時撮影に使えるカメラ。トリプル → デュアルワイド → デュアルの順に探す
-    static func multiLensDevice() -> AVCaptureDevice? {
-        for type in [AVCaptureDevice.DeviceType.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera] {
-            if let device = AVCaptureDevice.default(type, for: .video, position: .back) { return device }
-        }
-        return nil
-    }
-
-    func setMultiLensMode(_ on: Bool) {
-        sessionQueue.async { [self] in
-            let current = deviceInput?.device
-            if on {
-                guard current?.isVirtualDevice != true else { return }
-                guard let device = Self.multiLensDevice() else {
-                    onFailure?("この iPhone では複数レンズの同時撮影ができません")
-                    return
-                }
-                deviceBeforeMultiLens = current?.uniqueID
-                switchTo(device: device)
-            } else {
-                guard current?.isVirtualDevice == true else { return }
-                let previous = deviceBeforeMultiLens.flatMap { AVCaptureDevice(uniqueID: $0) }
-                let fallback = Self.lensDevices(position: .back)
-                    .first { $0.device.deviceType == .builtInWideAngleCamera }?.device
-                guard let device = previous ?? fallback else { return }
-                switchTo(device: device)
-            }
-        }
     }
 
     private func capabilities(of device: AVCaptureDevice) -> DeviceCapabilities {
@@ -439,9 +371,6 @@ final class CameraService: NSObject, @unchecked Sendable {
     }
 
     private func makeSettings(format: CaptureFormat, preferProRAW: Bool) -> (AVCapturePhotoSettings, String?) {
-        if let device = deviceInput?.device, device.isVirtualDevice {
-            return makeMultiLensSettings(device: device, format: format)
-        }
         let rawTypes = photoOutput.availableRawPhotoPixelFormatTypes
         let proRAW = rawTypes.first { AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }
         let bayer = rawTypes.first { AVCapturePhotoOutput.isBayerRAWPixelFormat($0) }
@@ -478,27 +407,6 @@ final class CameraService: NSObject, @unchecked Sendable {
             settings.photoQualityPrioritization = .quality
         }
 
-        if let previewType = settings.availablePreviewPhotoPixelFormatTypes.first {
-            settings.previewPhotoFormat = [
-                kCVPixelBufferPixelFormatTypeKey as String: previewType,
-                kCVPixelBufferWidthKey as String: 300,
-                kCVPixelBufferHeightKey as String: 300,
-            ]
-        }
-        return (settings, note)
-    }
-
-    /// 3 レンズ同時撮影：1 回のシャッターで、束ねた各カメラから 1 枚ずつ受け取る（HEIF のみ）
-    private func makeMultiLensSettings(device: AVCaptureDevice, format: CaptureFormat) -> (AVCapturePhotoSettings, String?) {
-        let codec: AVVideoCodecType = photoOutput.availablePhotoCodecTypes.contains(.hevc) ? .hevc : .jpeg
-        let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: codec])
-        var note: String? = format.needsRAW ? "同時撮影では RAW を使えないため HEIF で保存しました" : nil
-        if photoOutput.isVirtualDeviceConstituentPhotoDeliveryEnabled {
-            settings.virtualDeviceConstituentPhotoDeliveryEnabledDevices = device.constituentDevices
-        } else {
-            note = "この設定では同時撮影できないため、1 枚だけ保存しました"
-        }
-        settings.photoQualityPrioritization = .balanced
         if let previewType = settings.availablePreviewPhotoPixelFormatTypes.first {
             settings.previewPhotoFormat = [
                 kCVPixelBufferPixelFormatTypeKey as String: previewType,

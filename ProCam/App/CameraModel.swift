@@ -19,13 +19,6 @@ enum ManualControl: String, CaseIterable, Identifiable {
     }
 }
 
-/// 撮影モード
-enum ShootingMode: String, CaseIterable, Identifiable {
-    case manual, multiLens
-
-    var id: String { rawValue }
-}
-
 struct FocusMarker: Equatable {
     let point: CGPoint
     let id = UUID()
@@ -64,13 +57,7 @@ final class CameraModel: ObservableObject {
         didSet { defaults.set(showPeaking, forKey: "showPeaking"); updateAnalysis() }
     }
 
-    // 撮影モード
-    @Published private(set) var mode: ShootingMode = .manual
-    /// 同時撮影できるレンズの数（0 ならこの iPhone では使えない）
-    @Published private(set) var multiLensCount = 0
-    /// いま複数レンズを束ねたカメラにつながっているか
-    @Published private(set) var isMultiLensConnected = false
-    var isProMode: Bool { mode == .manual }
+    // マニュアル（このアプリは常にマニュアル。ISO・SS などは触るまで自動）
     @Published var selectedControl: ManualControl?
     @Published private(set) var manual = ManualSettings()
     @Published private(set) var readout = ExposureReadout()
@@ -127,7 +114,7 @@ final class CameraModel: ObservableObject {
         }
         service.onReadout = { [weak self] readout in
             Task { @MainActor in
-                guard let self, self.isProMode, self.readout != readout else { return }
+                guard let self, self.readout != readout else { return }
                 self.readout = readout
             }
         }
@@ -137,7 +124,6 @@ final class CameraModel: ObservableObject {
         service.onFailure = { [weak self] message in
             Task { @MainActor in self?.showToast(message) }
         }
-        multiLensCount = CameraService.multiLensDevice()?.constituentDevices.count ?? 0
         authState = .authorized
         updateAnalysis()
         service.start()
@@ -164,10 +150,6 @@ final class CameraModel: ObservableObject {
         lenses = state.lenses
         currentLensID = state.device.uniqueID
         capabilities = state.capabilities
-        isMultiLensConnected = state.isMultiLens
-        if mode == .multiLens, state.isMultiLens, !state.supportsMultiLensCapture {
-            showToast("この設定では同時撮影できないため、1 枚ずつの撮影になります")
-        }
 
         // このカメラで使えない手動設定は自動に戻す
         var fixed = manual
@@ -180,13 +162,13 @@ final class CameraModel: ObservableObject {
     }
 
     private func apply(_ analysis: FrameAnalysis) {
-        histogram = showHistogram && isProMode ? analysis.histogram : nil
-        peakingImage = showPeaking && isProMode ? analysis.peaking : nil
+        histogram = showHistogram ? analysis.histogram : nil
+        peakingImage = showPeaking ? analysis.peaking : nil
     }
 
     private func updateAnalysis() {
-        let histogramOn = isProMode && showHistogram
-        let peakingOn = isProMode && showPeaking
+        let histogramOn = showHistogram
+        let peakingOn = showPeaking
         service.setAnalysisOptions(histogram: histogramOn, peaking: peakingOn)
         if !histogramOn { histogram = nil }
         if !peakingOn { peakingImage = nil }
@@ -246,26 +228,8 @@ final class CameraModel: ObservableObject {
             showToast(message)
         } else if let note = result.note {
             showToast(note)
-        } else if result.savedCount > 1 {
-            showToast("\(result.savedCount) 枚を保存しました")
         }
     }
-
-    func setMode(_ new: ShootingMode) {
-        guard new != mode else { return }
-        let old = mode
-        mode = new
-        if new != .manual {
-            selectedControl = nil
-            if !manual.isAllAuto { updateManual(ManualSettings()) }
-        }
-        if (old == .multiLens) != (new == .multiLens) {
-            service.setMultiLensMode(new == .multiLens)
-        }
-        updateAnalysis()
-    }
-
-    var multiLensTitle: String { multiLensCount >= 3 ? "3レンズ" : "2レンズ" }
 
     func selectLens(_ lens: LensOption) {
         service.selectLens(id: lens.id)

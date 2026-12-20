@@ -54,8 +54,6 @@ struct ContentView: View {
                 .frame(height: 48)
             previewArea
             Spacer(minLength: 0)
-            modePicker
-                .padding(.vertical, 10)
             bottomBar
                 .padding(.bottom, 10)
         }
@@ -65,31 +63,22 @@ struct ContentView: View {
 
     private var topBar: some View {
         HStack {
-            if model.mode == .multiLens {
-                Text("HEIF・同時撮影")
+            Menu {
+                Picker("保存形式", selection: $model.captureFormat) {
+                    ForEach(CaptureFormat.allCases) { format in
+                        Text(format.title).tag(format)
+                    }
+                }
+            } label: {
+                Text(model.captureFormat.title)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(model.captureFormat.needsRAW ? .black : .white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Color.yellow, in: Capsule())
-            } else {
-                Menu {
-                    Picker("保存形式", selection: $model.captureFormat) {
-                        ForEach(CaptureFormat.allCases) { format in
-                            Text(format.title).tag(format)
-                        }
-                    }
-                } label: {
-                    Text(model.captureFormat.title)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(model.captureFormat.needsRAW ? .black : .white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(model.captureFormat.needsRAW ? Color.yellow : Color.white.opacity(0.15),
-                                    in: Capsule())
-                }
-                .accessibilityLabel("保存形式 \(model.captureFormat.title)")
+                    .background(model.captureFormat.needsRAW ? Color.yellow : Color.white.opacity(0.15),
+                                in: Capsule())
             }
+            .accessibilityLabel("保存形式 \(model.captureFormat.title)")
 
             Spacer()
 
@@ -105,10 +94,8 @@ struct ContentView: View {
             Menu {
                 Toggle("グリッド", isOn: $model.showGrid)
                 Toggle("水準器", isOn: $model.showLevel)
-                Section("マニュアルモードで表示") {
-                    Toggle("ヒストグラム", isOn: $model.showHistogram)
-                    Toggle("ピーキング", isOn: $model.showPeaking)
-                }
+                Toggle("ヒストグラム", isOn: $model.showHistogram)
+                Toggle("ピーキング", isOn: $model.showPeaking)
                 Section("RAW") {
                     Toggle("ProRAW を優先", isOn: $model.preferProRAW)
                 }
@@ -178,13 +165,9 @@ struct ContentView: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 10) {
                 lensSelector
-                if model.isProMode {
-                    ManualControlsView(model: model)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+                ManualControlsView(model: model)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.isProMode)
         .animation(.easeOut(duration: 0.2), value: model.toast)
     }
 
@@ -215,28 +198,6 @@ struct ContentView: View {
     }
 
     // MARK: - 下の操作
-
-    private var modePicker: some View {
-        HStack(spacing: 28) {
-            modeButton("マニュアル", mode: .manual)
-            if model.multiLensCount >= 2 {
-                modeButton(model.multiLensTitle, mode: .multiLens)
-            }
-        }
-    }
-
-    private func modeButton(_ title: String, mode: ShootingMode) -> some View {
-        let selected = model.mode == mode
-        return Button {
-            model.setMode(mode)
-        } label: {
-            Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(selected ? .yellow : .white.opacity(0.75))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
 
     private var bottomBar: some View {
         HStack {
@@ -284,8 +245,7 @@ struct ContentView: View {
                     .background(.white.opacity(0.12), in: Circle())
             }
             .buttonStyle(.plain)
-            .disabled(model.authState != .authorized || model.mode == .multiLens)
-            .opacity(model.mode == .multiLens ? 0.35 : 1)
+            .disabled(model.authState != .authorized)
             .accessibilityLabel("前後のカメラを切り替える")
         }
         .padding(.horizontal, 30)

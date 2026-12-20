@@ -71,10 +71,6 @@ struct DeviceState: @unchecked Sendable {
     let position: AVCaptureDevice.Position
     let lenses: [LensOption]
     let capabilities: DeviceCapabilities
-    /// 複数のカメラを束ねたカメラ（3 レンズ同時撮影用）につないでいるか
-    var isMultiLens = false
-    /// 全レンズ同時撮影が有効になっているか
-    var supportsMultiLensCapture = false
 }
 
 /// 1 回の撮影結果
@@ -82,8 +78,6 @@ struct CaptureResult: @unchecked Sendable {
     var thumbnail: UIImage?
     var errorMessage: String?
     var note: String?
-    /// 写真ライブラリに保存した枚数
-    var savedCount = 0
 }
 
 /// ヒストグラム（RGB 各 64 段階、0〜1 に正規化済み）
