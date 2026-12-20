@@ -1,0 +1,160 @@
+import AVFoundation
+import UIKit
+
+/// 保存形式
+enum CaptureFormat: String, CaseIterable, Identifiable, Sendable {
+    case heif
+    case raw
+    case rawPlusHeif
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .heif: "HEIF"
+        case .raw: "RAW"
+        case .rawPlusHeif: "RAW+HEIF"
+        }
+    }
+
+    var needsRAW: Bool { self != .heif }
+}
+
+/// レンズ切り替えボタン 1 つ分
+struct LensOption: Identifiable, Equatable, Sendable {
+    let id: String      // AVCaptureDevice.uniqueID
+    let label: String   // "0.5" / "1" / "5" など
+}
+
+/// いま使っているカメラで調整できる範囲
+struct DeviceCapabilities: Equatable, Sendable {
+    var minISO: Float = 50
+    var maxISO: Float = 3200
+    var minShutter: Double = 1.0 / 8000
+    var maxShutter: Double = 1.0 / 3
+    var minBias: Float = -8
+    var maxBias: Float = 8
+    var supportsManualExposure = true
+    var supportsManualFocus = true
+    var supportsManualWhiteBalance = true
+    var supportsProRAW = false
+    var supportsBayerRAW = false
+
+    var supportsAnyRAW: Bool { supportsProRAW || supportsBayerRAW }
+}
+
+/// カメラが自動で決めている現在値（表示用）
+struct ExposureReadout: Equatable, Sendable {
+    var iso: Float = 0
+    var shutter: Double = 0
+    var lensPosition: Float = 0
+    var temperature: Float = 5500
+    /// 露出計：目標の明るさからのずれ（EV）。正なら明るすぎ
+    var meterOffset: Float = 0
+}
+
+/// 手動で固定している値。nil は「自動」
+struct ManualSettings: Equatable, Sendable {
+    var iso: Float?
+    var shutter: Double?
+    var bias: Float = 0
+    var temperature: Float?
+    var lensPosition: Float?
+
+    var isFullManualExposure: Bool { iso != nil && shutter != nil }
+    var isAllAuto: Bool { self == ManualSettings() }
+}
+
+/// カメラを切り替えたときに UI へ伝える情報
+struct DeviceState: @unchecked Sendable {
+    let device: AVCaptureDevice
+    let position: AVCaptureDevice.Position
+    let lenses: [LensOption]
+    let capabilities: DeviceCapabilities
+    /// 複数のカメラを束ねたカメラ（3 レンズ同時撮影用）につないでいるか
+    var isMultiLens = false
+    /// 全レンズ同時撮影が有効になっているか
+    var supportsMultiLensCapture = false
+}
+
+/// 1 回の撮影結果
+struct CaptureResult: @unchecked Sendable {
+    var thumbnail: UIImage?
+    var errorMessage: String?
+    var note: String?
+    /// 写真ライブラリに保存した枚数
+    var savedCount = 0
+}
+
+/// ヒストグラム（RGB 各 64 段階、0〜1 に正規化済み）
+struct Histogram: Equatable, Sendable {
+    var red: [Float]
+    var green: [Float]
+    var blue: [Float]
+}
+
+/// 映像フレームの解析結果
+struct FrameAnalysis: @unchecked Sendable {
+    var histogram: Histogram?
+    var peaking: CGImage?
+}
+
+/// 露出値の段階とラベル
+enum ExposureScale {
+    /// 1/3 段刻みのシャッタースピード（秒）
+    static let shutterStops: [Double] = [
+        1.0 / 8000, 1.0 / 6400, 1.0 / 5000, 1.0 / 4000, 1.0 / 3200, 1.0 / 2500,
+        1.0 / 2000, 1.0 / 1600, 1.0 / 1250, 1.0 / 1000, 1.0 / 800, 1.0 / 640,
+        1.0 / 500, 1.0 / 400, 1.0 / 320, 1.0 / 250, 1.0 / 200, 1.0 / 160,
+        1.0 / 125, 1.0 / 100, 1.0 / 80, 1.0 / 60, 1.0 / 50, 1.0 / 40,
+        1.0 / 30, 1.0 / 25, 1.0 / 20, 1.0 / 15, 1.0 / 13, 1.0 / 10,
+        1.0 / 8, 1.0 / 6, 1.0 / 5, 1.0 / 4, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0,
+    ]
+
+    /// 1/3 段刻みの ISO
+    static let isoStops: [Float] = [
+        25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640,
+        800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800,
+    ]
+
+    /// カメラの範囲に収まる段階だけを返す（両端はカメラの限界値を足す）
+    static func shutterStops(in caps: DeviceCapabilities) -> [Double] {
+        stops(shutterStops, min: caps.minShutter, max: caps.maxShutter)
+    }
+
+    static func isoStops(in caps: DeviceCapabilities) -> [Float] {
+        stops(isoStops, min: caps.minISO, max: caps.maxISO)
+    }
+
+    private static func stops<T: BinaryFloatingPoint>(_ all: [T], min: T, max: T) -> [T] {
+        var list = all.filter { $0 >= min * 0.98 && $0 <= max * 1.02 }
+        if let first = list.first, first > min * 1.05 { list.insert(min, at: 0) }
+        if let last = list.last, last < max * 0.95 { list.append(max) }
+        if list.isEmpty { list = [min, max] }
+        return list
+    }
+
+    /// 値に最も近い段階の位置（対数で比べる）
+    static func nearestIndex<T: BinaryFloatingPoint>(of value: T, in list: [T]) -> Int {
+        guard value > 0, !list.isEmpty else { return 0 }
+        let target = log2(Double(value))
+        var best = 0
+        var bestDistance = Double.infinity
+        for (i, v) in list.enumerated() {
+            let d = abs(log2(Double(v)) - target)
+            if d < bestDistance { bestDistance = d; best = i }
+        }
+        return best
+    }
+
+    static func shutterLabel(_ seconds: Double) -> String {
+        guard seconds > 0, seconds.isFinite else { return "--" }
+        if seconds >= 0.3 {
+            let r = (seconds * 10).rounded() / 10
+            return r == r.rounded() ? "\(Int(r))\"" : String(format: "%.1f\"", r)
+        }
+        let denom = 1 / seconds
+        let nice = denom >= 100 ? (denom / 10).rounded() * 10 : denom.rounded()
+        return "1/\(Int(nice))"
+    }
+}
