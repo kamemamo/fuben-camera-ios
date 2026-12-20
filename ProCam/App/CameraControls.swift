@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// カメラコントロール（iPhone 16 以降の側面のボタン）を、ISO・SS・露出補正・WB・ピントのダイヤルにする。
+/// カメラコントロール（iPhone 16 以降の側面のボタン）を、ISO・SS・WB・ピントのダイヤルにする。
 /// 軽く 2 回押すと項目を選べ、指を滑らせると値が変わる。
 ///
 /// コントロールの値は「操作を受けるキュー」で書き換える決まりなので、キューはメインにして、
@@ -11,16 +11,14 @@ final class CameraControls: NSObject {
 
     private var isoPicker: AVCaptureIndexPicker?
     private var shutterPicker: AVCaptureIndexPicker?
-    private var biasPicker: AVCaptureIndexPicker?
     private var whiteBalancePicker: AVCaptureIndexPicker?
     private var focusSlider: AVCaptureSlider?
 
     private var isoStops: [Float] = []
     private var shutterStops: [Double] = []
-    private var biasStops: [Float] = []
     private var temperatureStops: [Float] = []
 
-    /// カメラコントロールを操作中か（操作中は自動の値で表示を動かさない）
+    /// カメラコントロールを操作中か（操作中は表示を外から動かさない）
     private(set) var isActive = false
 
     init(model: CameraModel) {
@@ -54,18 +52,6 @@ final class CameraControls: NSObject {
         shutter.isEnabled = caps.supportsManualExposure
         shutterPicker = shutter
         controls.append(shutter)
-
-        // 露出補正（1/3 段刻み）
-        let lowBias = max(-3, caps.minBias)
-        let highBias = min(3, caps.maxBias)
-        biasStops = stride(from: -9, through: 9, by: 1).map { Float($0) / 3 }.filter { $0 >= lowBias && $0 <= highBias }
-        let bias = AVCaptureIndexPicker("露出補正", symbolName: "plusminus.circle",
-                                        localizedIndexTitles: biasStops.map(Self.biasLabel))
-        bias.setActionQueue(.main) { [weak self] index in
-            MainActor.assumeIsolated { self?.selectBias(at: index) }
-        }
-        biasPicker = bias
-        controls.append(bias)
 
         // ホワイトバランス（100K 刻み）
         temperatureStops = stride(from: 2500, through: 9000, by: 100).map { Float($0) }
@@ -103,11 +89,6 @@ final class CameraControls: NSObject {
         if let shutterPicker, !shutterStops.isEmpty {
             set(shutterPicker, to: ExposureScale.nearestIndex(of: model.currentShutter, in: shutterStops))
         }
-        if let biasPicker, !biasStops.isEmpty {
-            set(biasPicker, to: nearestLinearIndex(of: model.manual.bias, in: biasStops))
-            // ISO と SS を固定しているあいだは露出補正は効かない
-            biasPicker.isEnabled = !model.manual.isFullManualExposure
-        }
         if let whiteBalancePicker, !temperatureStops.isEmpty {
             set(whiteBalancePicker, to: nearestLinearIndex(of: model.currentTemperature, in: temperatureStops))
         }
@@ -131,12 +112,6 @@ final class CameraControls: NSObject {
         model?.setShutter(shutterStops[index])
     }
 
-    private func selectBias(at index: Int) {
-        guard biasStops.indices.contains(index) else { return }
-        show(.exposure)
-        model?.setBias(biasStops[index])
-    }
-
     private func selectTemperature(at index: Int) {
         guard temperatureStops.indices.contains(index) else { return }
         show(.whiteBalance)
@@ -157,10 +132,6 @@ final class CameraControls: NSObject {
 
     private func nearestLinearIndex(of value: Float, in list: [Float]) -> Int {
         list.indices.min { abs(list[$0] - value) < abs(list[$1] - value) } ?? 0
-    }
-
-    private static func biasLabel(_ value: Float) -> String {
-        abs(value) < 0.01 ? "±0" : String(format: "%+.1f", value)
     }
 }
 

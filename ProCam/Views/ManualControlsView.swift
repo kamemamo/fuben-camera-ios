@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// マニュアルモードの操作パネル：項目を選んでダイヤルで動かす
+/// 操作パネル：項目を選んでダイヤルで動かす（自動はなく、すべて手動）
 struct ManualControlsView: View {
     @ObservedObject var model: CameraModel
     /// 横向きの画面で、プレビューの横に縦長に置くとき
@@ -11,18 +11,13 @@ struct ManualControlsView: View {
             if isSidePanel { sideLayout } else { bottomLayout }
         }
         .animation(.easeOut(duration: 0.18), value: model.selectedControl)
-        .animation(.easeOut(duration: 0.18), value: model.manual.isFullManualExposure)
     }
 
     /// 縦向き：プレビューの下側に重ねる横長のパネル
     private var bottomLayout: some View {
         VStack(spacing: 4) {
-            // ISO と SS を固定しているあいだは露出計を大きく出す
-            if model.manual.isFullManualExposure {
-                ExposureMeterView(offset: model.readout.meterOffset)
-                    .padding(.vertical, 4)
-                    .transition(.opacity)
-            }
+            ExposureMeterView(offset: model.readout.meterOffset)
+                .padding(.vertical, 4)
             exposureInfoRow
             if let control = model.selectedControl {
                 dialRow(for: control)
@@ -41,10 +36,7 @@ struct ManualControlsView: View {
     /// 横向き：プレビューの横に置く縦長のパネル
     private var sideLayout: some View {
         VStack(spacing: 10) {
-            if model.manual.isFullManualExposure {
-                ExposureMeterView(offset: model.readout.meterOffset, compact: true)
-                    .transition(.opacity)
-            }
+            ExposureMeterView(offset: model.readout.meterOffset, compact: true)
             VStack(spacing: 3) {
                 sideInfoItem(title: "F値（固定）", value: apertureText)
                 sideInfoItem(title: "設定 EV", value: settingsEVText)
@@ -53,7 +45,7 @@ struct ManualControlsView: View {
             .padding(.horizontal, 6)
             .accessibilityElement(children: .combine)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 3), spacing: 4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 2), spacing: 4) {
                 ForEach(ManualControl.allCases) { control in
                     chip(control)
                 }
@@ -118,18 +110,17 @@ struct ManualControlsView: View {
 
     private func chip(_ control: ManualControl) -> some View {
         let selected = model.selectedControl == control
-        let manual = model.isManual(control)
         let available = model.isAvailable(control)
         return Button {
             model.selectedControl = selected ? nil : control
         } label: {
             VStack(spacing: 2) {
-                Text(control == .exposure && model.manual.isFullManualExposure ? "露出計" : control.title)
+                Text(control.title)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                 Text(model.valueText(for: control))
                     .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(manual ? .yellow : .white)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -145,51 +136,14 @@ struct ManualControlsView: View {
 
     @ViewBuilder
     private func dialRow(for control: ManualControl) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                model.resetToAuto(control)
-            } label: {
-                Text(control == .exposure ? "0" : "A")
-                    .font(.system(size: 14, weight: .bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(model.isManual(control) ? .white : .black)
-                    .background(model.isManual(control) ? Color.white.opacity(0.18) : .yellow, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(resetLabel(for: control))
-
-            dial(for: control)
-                .frame(height: 48)
-        }
-        .padding(.horizontal, isSidePanel ? 4 : 12)
-    }
-
-    private func resetLabel(for control: ManualControl) -> String {
-        switch control {
-        case .exposure: "露出補正を 0 に戻す"
-        case .iso, .shutter: "ISO と SS を自動に戻す"
-        default: "\(control.title) を自動に戻す"
-        }
+        dial(for: control)
+            .frame(height: 48)
+            .padding(.horizontal, isSidePanel ? 4 : 12)
     }
 
     @ViewBuilder
     private func dial(for control: ManualControl) -> some View {
-        let caps = model.capabilities
         switch control {
-        case .exposure:
-            if model.manual.isFullManualExposure {
-                Text("手動露出中は露出補正は使えません（上の露出計を見て調整）")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .frame(maxWidth: .infinity)
-            } else {
-                RulerDial(
-                    value: Binding(get: { Double(model.manual.bias) },
-                                   set: { model.setBias(Float($0)) }),
-                    range: Double(max(-3, caps.minBias))...Double(min(3, caps.maxBias)),
-                    tickInterval: 1.0 / 3, majorEvery: 3, snap: 1.0 / 3, tickSpacing: 16
-                )
-            }
         case .iso:
             let stops = model.isoStops
             RulerDial(

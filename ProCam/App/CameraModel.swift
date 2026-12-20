@@ -4,13 +4,12 @@ import UIKit
 
 /// マニュアル操作で選べる項目
 enum ManualControl: String, CaseIterable, Identifiable {
-    case exposure, iso, shutter, whiteBalance, focus
+    case iso, shutter, whiteBalance, focus
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .exposure: "露出"
         case .iso: "ISO"
         case .shutter: "SS"
         case .whiteBalance: "WB"
@@ -79,6 +78,8 @@ final class CameraModel: ObservableObject {
     private lazy var cameraControls = CameraControls(model: self)
     /// カメラコントロールを最後に作ったときの範囲（同じなら作り直さず、選んでいる項目を保つ）
     private var controlsCapabilities: DeviceCapabilities?
+    /// これより前は、まだ決めていない値を固定しない（カメラが測り終えるのを待つ）
+    private var lockNotBefore = Date.distantFuture
     private let defaults = UserDefaults.standard
 
     init() {
@@ -119,10 +120,7 @@ final class CameraModel: ObservableObject {
             Task { @MainActor in
                 guard let self, self.readout != readout else { return }
                 self.readout = readout
-                // 自動の項目はカメラが値を変えるので、カメラコントロールの表示も追いかける
-                if !self.manual.isFullManualExposure || self.manual.temperature == nil || self.manual.lensPosition == nil {
-                    self.cameraControls.sync()
-                }
+                self.lockUnsetValues()
             }
         }
         service.onAnalysis = { [weak self] analysis in
@@ -158,12 +156,18 @@ final class CameraModel: ObservableObject {
         currentLensID = state.device.uniqueID
         capabilities = state.capabilities
 
-        // このカメラで使えない手動設定は自動に戻す
+        // このカメラで手動にできない項目は外し、ISO と SS はこのカメラの範囲に収める
         var fixed = manual
         if !state.capabilities.supportsManualFocus { fixed.lensPosition = nil }
         if !state.capabilities.supportsManualWhiteBalance { fixed.temperature = nil }
         if !state.capabilities.supportsManualExposure { fixed.iso = nil; fixed.shutter = nil }
+        if let iso = fixed.iso { fixed.iso = isoStops[ExposureScale.nearestIndex(of: iso, in: isoStops)] }
+        if let shutter = fixed.shutter {
+            fixed.shutter = shutterStops[ExposureScale.nearestIndex(of: shutter, in: shutterStops)]
+        }
         if fixed != manual { updateManual(fixed) }
+        // まだ決めていない値は、カメラが明るさなどを測り終えてから固定する
+        lockNotBefore = Date().addingTimeInterval(0.8)
 
         if controlsCapabilities != state.capabilities {
             controlsCapabilities = state.capabilities
@@ -253,10 +257,13 @@ final class CameraModel: ObservableObject {
     }
 
     /// プレビュー上の点をタップしたとき（point はプレビューの座標）
+    /// タップした所に一度だけピントを合わせ、合った位置で手動に固定する
     func tapPreview(at point: CGPoint) {
-        guard let layer = previewLayer else { return }
+        guard let layer = previewLayer, capabilities.supportsManualFocus else { return }
         let devicePoint = layer.captureDevicePointConverted(fromLayerPoint: point)
-        service.focus(at: devicePoint)
+        service.focusOnce(at: devicePoint) { [weak self] position in
+            Task { @MainActor in self?.setLensPosition(position) }
+        }
         focusMarker = FocusMarker(point: point)
     }
 
@@ -298,84 +305,67 @@ final class CameraModel: ObservableObject {
         settingsEV.map { $0 + Double(readout.meterOffset) }
     }
 
-    func setBias(_ value: Float) {
+    /// 自動はないので、まだ決めていない値は、カメラが測った値（近い段階に丸める）で固定する。
+    /// 起動直後と、手動にできなかったカメラから切り替えたときに働く
+    private func lockUnsetValues() {
+        guard Date() >= lockNotBefore, !readout.isAdjusting, readout.iso > 0, readout.shutter > 0 else { return }
         var m = manual
-        m.bias = value
-        updateManual(m)
+        if capabilities.supportsManualExposure {
+            if m.iso == nil { m.iso = isoStops[ExposureScale.nearestIndex(of: readout.iso, in: isoStops)] }
+            if m.shutter == nil {
+                m.shutter = shutterStops[ExposureScale.nearestIndex(of: readout.shutter, in: shutterStops)]
+            }
+        }
+        if capabilities.supportsManualWhiteBalance, m.temperature == nil {
+            m.temperature = min(max((readout.temperature / 100).rounded() * 100, 2500), 9000)
+        }
+        if capabilities.supportsManualFocus, m.lensPosition == nil {
+            m.lensPosition = readout.lensPosition
+        }
+        if m != manual { updateManual(m) }
     }
 
-    /// ISO と SS は連動させない（一眼レフの M モードと同じ）。
-    /// どちらかを手動にしたら、もう一方もいまの値（近い段階に丸める）で固定し、
-    /// 自動に戻すときは両方そろえて戻す。
-    func setISO(_ value: Float?) {
+    /// ISO と SS は連動させない（一眼レフの M モードと同じ）
+    func setISO(_ value: Float) {
         var m = manual
         m.iso = value
-        if value == nil {
-            m.shutter = nil
-        } else if m.shutter == nil {
+        if m.shutter == nil {
             m.shutter = shutterStops[ExposureScale.nearestIndex(of: readout.shutter, in: shutterStops)]
         }
         updateManual(m)
     }
 
-    func setShutter(_ value: Double?) {
+    func setShutter(_ value: Double) {
         var m = manual
         m.shutter = value
-        if value == nil {
-            m.iso = nil
-        } else if m.iso == nil {
+        if m.iso == nil {
             m.iso = isoStops[ExposureScale.nearestIndex(of: readout.iso, in: isoStops)]
         }
         updateManual(m)
     }
 
-    func setTemperature(_ value: Float?) {
+    func setTemperature(_ value: Float) {
         var m = manual
         m.temperature = value
         updateManual(m)
     }
 
-    func setLensPosition(_ value: Float?) {
+    func setLensPosition(_ value: Float) {
         var m = manual
         m.lensPosition = value
         updateManual(m)
     }
 
-    func isManual(_ control: ManualControl) -> Bool {
-        switch control {
-        case .exposure: manual.bias != 0
-        case .iso: manual.iso != nil
-        case .shutter: manual.shutter != nil
-        case .whiteBalance: manual.temperature != nil
-        case .focus: manual.lensPosition != nil
-        }
-    }
-
     func isAvailable(_ control: ManualControl) -> Bool {
         switch control {
-        case .exposure: true
         case .iso, .shutter: capabilities.supportsManualExposure
         case .whiteBalance: capabilities.supportsManualWhiteBalance
         case .focus: capabilities.supportsManualFocus
         }
     }
 
-    func resetToAuto(_ control: ManualControl) {
-        switch control {
-        case .exposure: setBias(0)
-        case .iso: setISO(nil)
-        case .shutter: setShutter(nil)
-        case .whiteBalance: setTemperature(nil)
-        case .focus: setLensPosition(nil)
-        }
-    }
-
     func valueText(for control: ManualControl) -> String {
         switch control {
-        case .exposure:
-            // ISO とシャッターを両方固定しているときは露出計を表示する
-            let value = manual.isFullManualExposure ? readout.meterOffset : manual.bias
-            return abs(value) < 0.05 ? "±0.0" : String(format: "%+.1f", value)
         case .iso:
             return currentISO > 0 ? "\(Int(currentISO.rounded()))" : "--"
         case .shutter:
@@ -383,7 +373,7 @@ final class CameraModel: ObservableObject {
         case .whiteBalance:
             return "\(Int((currentTemperature / 50).rounded() * 50))K"
         case .focus:
-            return manual.lensPosition == nil ? "AF" : String(format: "%.2f", currentLensPosition)
+            return manual.lensPosition == nil ? "--" : String(format: "%.2f", currentLensPosition)
         }
     }
 

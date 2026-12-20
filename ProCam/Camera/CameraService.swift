@@ -118,6 +118,7 @@ final class CameraService: NSObject, @unchecked Sendable {
 
     /// 物理カメラを 1 つ選んでつなぎ替える
     private func switchTo(device: AVCaptureDevice) {
+        focusGeneration += 1  // 合わせている途中のピントは捨てる
         session.beginConfiguration()
         let old = deviceInput
         if let old { session.removeInput(old) }
@@ -237,7 +238,7 @@ final class CameraService: NSObject, @unchecked Sendable {
         sessionQueue.async { [self] in
             let old = manual
             manual = new
-            if old.iso != new.iso || old.shutter != new.shutter || old.bias != new.bias { applyExposure() }
+            if old.iso != new.iso || old.shutter != new.shutter { applyExposure() }
             if old.temperature != new.temperature { applyWhiteBalance() }
             if old.lensPosition != new.lensPosition { applyFocus() }
         }
@@ -257,17 +258,16 @@ final class CameraService: NSObject, @unchecked Sendable {
     private func applyExposure() {
         withLockedDevice { device in
             let format = device.activeFormat
+            // 露出補正は使わない（露出計の基準を 0 にそろえる）
+            device.setExposureTargetBias(0, completionHandler: nil)
+            // 起動直後は自動で明るさを測り、その値を手動の初期値にする
             if manual.iso == nil && manual.shutter == nil {
                 if device.isExposureModeSupported(.continuousAutoExposure) {
                     device.exposureMode = .continuousAutoExposure
                 }
-                let bias = min(max(manual.bias, device.minExposureTargetBias), device.maxExposureTargetBias)
-                device.setExposureTargetBias(bias, completionHandler: nil)
                 return
             }
             guard device.isExposureModeSupported(.custom) else { return }
-            // 手動露出では露出補正は効かないので、カメラ側は 0 に戻す
-            device.setExposureTargetBias(0, completionHandler: nil)
             let iso = clamp(manual.iso ?? device.iso, format.minISO, format.maxISO)
             let seconds = clamp(manual.shutter ?? device.exposureDuration.seconds,
                                 format.minExposureDuration.seconds, format.maxExposureDuration.seconds)
@@ -301,23 +301,38 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
     }
 
-    // MARK: - タップでピント・露出
+    // MARK: - タップでピント
 
+    /// タップのたびに増やす。古いタップの結果を捨てるため
+    private var focusGeneration = 0
+
+    /// タップした所に一度だけピントを合わせ、合った位置を返す（その位置で手動に固定するため）。
     /// devicePoint は (0,0)〜(1,1) のカメラ座標
-    func focus(at devicePoint: CGPoint) {
+    func focusOnce(at devicePoint: CGPoint, completion: @escaping @Sendable (Float) -> Void) {
         sessionQueue.async { [self] in
+            guard let device = deviceInput?.device,
+                  device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.autoFocus) else { return }
+            focusGeneration += 1
+            let generation = focusGeneration
             withLockedDevice { device in
-                if manual.lensPosition == nil, device.isFocusPointOfInterestSupported,
-                   device.isFocusModeSupported(.autoFocus) {
-                    device.focusPointOfInterest = devicePoint
-                    device.focusMode = .autoFocus
-                }
-                if manual.iso == nil, manual.shutter == nil, device.isExposurePointOfInterestSupported {
-                    device.exposurePointOfInterest = devicePoint
-                    device.exposureMode = .continuousAutoExposure
-                }
-                device.isSubjectAreaChangeMonitoringEnabled = true
+                device.focusPointOfInterest = devicePoint
+                device.focusMode = .autoFocus
             }
+            waitForFocus(generation: generation, started: .now(), completion: completion)
+        }
+    }
+
+    /// ピントが合い終わるのを待つ（動き始めるまで少し待ち、長くても 3 秒で打ち切る）
+    private func waitForFocus(generation: Int, started: DispatchTime,
+                              completion: @escaping @Sendable (Float) -> Void) {
+        sessionQueue.asyncAfter(deadline: .now() + .milliseconds(50)) { [self] in
+            guard generation == focusGeneration, let device = deviceInput?.device else { return }
+            let elapsed = DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds
+            if (device.isAdjustingFocus || elapsed < 200_000_000) && elapsed < 3_000_000_000 {
+                waitForFocus(generation: generation, started: started, completion: completion)
+                return
+            }
+            completion(device.lensPosition)
         }
     }
 
@@ -370,7 +385,8 @@ final class CameraService: NSObject, @unchecked Sendable {
             shutter: device.exposureDuration.seconds,
             lensPosition: device.lensPosition,
             temperature: wb.temperature,
-            meterOffset: device.exposureTargetOffset - (device.exposureMode == .custom ? 0 : device.exposureTargetBias)
+            meterOffset: device.exposureTargetOffset - (device.exposureMode == .custom ? 0 : device.exposureTargetBias),
+            isAdjusting: device.isAdjustingExposure || device.isAdjustingWhiteBalance || device.isAdjustingFocus
         )
         onReadout?(readout)
     }

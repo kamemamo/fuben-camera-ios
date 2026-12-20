@@ -53,18 +53,19 @@ struct ExposureReadout: Equatable, Sendable {
     var temperature: Float = 5500
     /// 露出計：目標の明るさからのずれ（EV）。正なら明るすぎ
     var meterOffset: Float = 0
+    /// カメラが露出・WB・ピントを合わせている途中か
+    var isAdjusting = false
 }
 
-/// 手動で固定している値。nil は「自動」
+/// 手動で固定している値。自動はなく、nil は「まだ決めていない」
+/// （起動直後や、そのカメラで手動にできない項目）
 struct ManualSettings: Equatable, Sendable {
     var iso: Float?
     var shutter: Double?
-    var bias: Float = 0
     var temperature: Float?
     var lensPosition: Float?
 
     var isFullManualExposure: Bool { iso != nil && shutter != nil }
-    var isAllAuto: Bool { self == ManualSettings() }
 }
 
 /// カメラを切り替えたときに UI へ伝える情報
