@@ -42,11 +42,12 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ■ 色とピント
 ・ホワイトバランスは 2500〜9000K を 100K ずつ
-・白い所をタップすると、そこを白に合わせます（色温度とティント）
+・ティントで、緑〜マゼンタのずれも決められます
+・白かグレーの物をタップすると、写った色と、同じ明るさのグレーが並びます。2 つがそろうまでダイヤルを回して合わせます。「合わせる」を押すと、まとめて合わせることもできます
 ・ピントはダイヤルで手動。タップした所に一度だけ合わせて固定することもできます
 
 ■ 操作と表示
-・カメラコントロール（iPhone 16 以降）で ISO・シャッタースピード・WB・ピントを操作
+・カメラコントロール（iPhone 16 以降）で ISO・シャッタースピード・WB・ティント・ピントを操作
 ・ヒストグラム、ピーキング、グリッド、水準器
 ・縦向きと横向きの画面
 ・レンズの切り替え（超広角・広角・望遠など）
@@ -78,6 +79,39 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 - 暗号化を使っていない（Info.plist に `ITSAppUsesNonExemptEncryption = NO` を入れてあるので、質問は出ない見込み）。
 
-## 審査へのメモ（App Review への情報）
+## 審査へのメモ（App Review への情報、4000）
 
-ログインはありません。カメラを使うアプリなので、実機で確認してください。すべて手動のカメラで、起動直後にカメラが測った値で ISO・シャッタースピード・WB・ピントを固定し、そのあとは利用者が自分で変えます。オートの機能はわざと入れていません。
+2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、App Review への返信と、このメモの欄の両方に入れる。画面の録画は返信に付ける。
+
+```
+This is the information requested under Guideline 2.1 for "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.0 (build 2).
+
+1. SCREEN RECORDING
+A recording made on a physical iPhone 16 Pro Max is attached to our reply in App Store Connect. It starts with launching the app and shows the typical flow. The app has no accounts, no user-generated content sharing, and no paid content.
+
+2. PURPOSE AND AUDIENCE
+This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, in the same way as M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
+
+3. HOW TO USE
+No login, setup or sample files are needed. Please use a physical iPhone, because the app needs a camera.
+- Launch the app and allow camera access. At launch the camera measures the scene once, and the values are then locked. After that, only the user changes them.
+- Tap ISO, SS (shutter speed), WB, ティント (tint) or ピント (focus) at the bottom, then drag the dial to change the value.
+- The exposure meter shows how far the setting is from correct exposure, from -3 to +3 EV. The preview gets brighter or darker with the settings.
+- With ISO or SS selected, tap the preview to measure the brightness of that spot.
+- With WB or ティント selected, tap a white or gray object to compare its color with a neutral gray. "合わせる" (Match) sets white balance and tint once.
+- With ピント selected, tap the preview to focus once on that spot and lock the focus.
+- Press the round shutter button. The photo is saved to the Photos library, after the user allows adding photos.
+- The slider icon at the top opens display options: grid, level, histogram, peaking, metering mode and image processing.
+
+4. EXTERNAL SERVICES
+None. The app has no network communication, no third-party SDKs, no analytics, no ads, no authentication, no payment processor and no AI service. It only uses Apple frameworks (AVFoundation, Photos, Core Motion, SwiftUI). No data is collected.
+
+5. REGIONAL DIFFERENCES
+None. The app works the same way in all regions. The user interface is in Japanese only.
+
+6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
+Not applicable. The app is not in a regulated industry and contains no protected third-party material.
+
+7. IN-APP PURCHASE
+None. The app is free and there is nothing to buy.
+```

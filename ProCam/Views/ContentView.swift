@@ -391,7 +391,7 @@ private struct PermissionView: View {
                 .font(.system(size: 44))
             Text("カメラへのアクセスが必要です")
                 .font(.headline)
-            Text("設定アプリで ProCam のカメラを許可してください。")
+            Text("設定アプリで「不便なカメラ」のカメラを許可してください。")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.7))
                 .multilineTextAlignment(.center)
