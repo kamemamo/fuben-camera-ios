@@ -12,6 +12,8 @@ struct RulerDial: View {
     var snap: Double? = nil
     /// 目盛りの間隔（ポイント）
     var tickSpacing: CGFloat = 10
+    /// 目盛りの色（値ごと）
+    var tickColor: (Double) -> Color = { _ in .white }
     /// なぞり始めたとき（自動 → 手動への切り替えに使う）
     var onBegin: () -> Void = {}
 
@@ -38,7 +40,7 @@ struct RulerDial: View {
                 var path = Path()
                 path.move(to: CGPoint(x: x, y: size.height * (isMajor ? 0.2 : 0.42)))
                 path.addLine(to: CGPoint(x: x, y: size.height * 0.8))
-                context.stroke(path, with: .color(.white.opacity(isMajor ? 0.9 : 0.4)), lineWidth: 1)
+                context.stroke(path, with: .color(tickColor(v).opacity(isMajor ? 0.9 : 0.4)), lineWidth: 1)
                 i += 1
             }
             var center = Path()

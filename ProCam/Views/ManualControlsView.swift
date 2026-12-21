@@ -44,9 +44,16 @@ struct ManualControlsView: View {
             .padding(.horizontal, 6)
             .accessibilityElement(children: .combine)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 2), spacing: 4) {
-                ForEach(ManualControl.allCases) { control in
-                    chip(control)
+            // 1 段目は露出、2 段目は色とピント
+            VStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    chip(.iso)
+                    chip(.shutter)
+                }
+                HStack(spacing: 0) {
+                    chip(.whiteBalance)
+                    chip(.tint)
+                    chip(.focus)
                 }
             }
             if let control = model.selectedControl {
@@ -113,12 +120,12 @@ struct ManualControlsView: View {
         return Button {
             model.selectedControl = selected ? nil : control
             // 縦画面ではダイヤルの下に説明を出す場所がないので、選んだときに一度だけ知らせる
-            if !selected, !isSidePanel, control == .whiteBalance || control == .focus {
+            if !selected, !isSidePanel, control.isColor || control == .focus {
                 model.showToast(tapHint(for: control))
             }
         } label: {
             VStack(spacing: 2) {
-                Text(control == .whiteBalance ? model.whiteBalanceTitle : control.title)
+                Text(control.title)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                 Text(model.valueText(for: control))
@@ -138,7 +145,7 @@ struct ManualControlsView: View {
     }
 
     private func tapHint(for control: ManualControl) -> String {
-        control == .whiteBalance
+        control.isColor
             ? "プレビューの白い所をタップすると、そこを白に合わせます"
             : "プレビューをタップすると、そこにピントを合わせます"
     }
@@ -148,7 +155,7 @@ struct ManualControlsView: View {
         VStack(spacing: 2) {
             dial(for: control)
                 .frame(height: isSidePanel ? 48 : 40)
-            if isSidePanel, control == .whiteBalance || control == .focus {
+            if isSidePanel, control.isColor || control == .focus {
                 Text(tapHint(for: control))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
@@ -184,6 +191,15 @@ struct ManualControlsView: View {
                                set: { model.setTemperature(Float($0)) }),
                 range: 2500...9000,
                 tickInterval: 100, majorEvery: 10, snap: 50, tickSpacing: 8
+            )
+        case .tint:
+            // マイナスは緑、プラスはマゼンタに寄る。どちらへ回すかがわかるように目盛りに色を付ける
+            RulerDial(
+                value: Binding(get: { Double(model.manual.tint) },
+                               set: { model.setTint(Float($0)) }),
+                range: Double(CameraModel.tintRange.lowerBound)...Double(CameraModel.tintRange.upperBound),
+                tickInterval: 5, majorEvery: 10, snap: 1, tickSpacing: 10,
+                tickColor: { $0 < -0.5 ? .green : $0 > 0.5 ? Color(red: 1, green: 0.35, blue: 1) : .white }
             )
         case .focus:
             RulerDial(

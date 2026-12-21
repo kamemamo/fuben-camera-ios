@@ -63,7 +63,7 @@ struct ManualSettings: Equatable, Sendable {
     var iso: Float?
     var shutter: Double?
     var temperature: Float?
-    /// 緑〜マゼンタのずれ。タップした所を白にしたときに決まる（ふだんは 0）
+    /// 緑〜マゼンタのずれ（−150〜+150、最初は 0）。ダイヤルか、タップした所を白にしたときに決まる
     var tint: Float = 0
     var lensPosition: Float?
 

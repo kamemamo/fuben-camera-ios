@@ -4,7 +4,7 @@ import UIKit
 
 /// マニュアル操作で選べる項目
 enum ManualControl: String, CaseIterable, Identifiable {
-    case iso, shutter, whiteBalance, focus
+    case iso, shutter, whiteBalance, tint, focus
 
     var id: String { rawValue }
 
@@ -13,9 +13,13 @@ enum ManualControl: String, CaseIterable, Identifiable {
         case .iso: "ISO"
         case .shutter: "SS"
         case .whiteBalance: "WB"
+        case .tint: "ティント"
         case .focus: "ピント"
         }
     }
+
+    /// 色を決める項目か（選んでいるとき、タップした所を白にする）
+    var isColor: Bool { self == .whiteBalance || self == .tint }
 }
 
 struct FocusMarker: Equatable {
@@ -321,11 +325,11 @@ final class CameraModel: ObservableObject {
     }
 
     /// プレビュー上の点をタップしたとき（point はプレビューの座標）。
-    /// ふだんはタップした所の明るさを測る。WB を選んでいるときはそこを白にし、
+    /// ふだんはタップした所の明るさを測る。WB かティントを選んでいるときはそこを白にし、
     /// ピントを選んでいるときは一度だけピントを合わせて、合った位置で手動に固定する
     func tapPreview(at point: CGPoint) {
         switch selectedControl {
-        case .whiteBalance:
+        case .whiteBalance, .tint:
             setWhitePoint(at: point)
             return
         case .focus:
@@ -382,11 +386,6 @@ final class CameraModel: ObservableObject {
 
     static func tintText(_ tint: Float) -> String {
         abs(tint) < 0.5 ? "0" : String(format: "%+.0f", tint)
-    }
-
-    /// WB の項目名。ティントが 0 でないときはそれも出す
-    var whiteBalanceTitle: String {
-        abs(manual.tint) < 0.5 ? "WB" : "WB ティント\(Self.tintText(manual.tint))"
     }
 
     func openPhotos() {
@@ -472,6 +471,15 @@ final class CameraModel: ObservableObject {
         updateManual(m)
     }
 
+    /// ティントの範囲。マイナスで緑、プラスでマゼンタに寄る
+    static let tintRange: ClosedRange<Float> = -150...150
+
+    func setTint(_ value: Float) {
+        var m = manual
+        m.tint = min(max(value.rounded(), Self.tintRange.lowerBound), Self.tintRange.upperBound)
+        updateManual(m)
+    }
+
     func setLensPosition(_ value: Float) {
         var m = manual
         m.lensPosition = value
@@ -481,7 +489,7 @@ final class CameraModel: ObservableObject {
     func isAvailable(_ control: ManualControl) -> Bool {
         switch control {
         case .iso, .shutter: capabilities.supportsManualExposure
-        case .whiteBalance: capabilities.supportsManualWhiteBalance
+        case .whiteBalance, .tint: capabilities.supportsManualWhiteBalance
         case .focus: capabilities.supportsManualFocus
         }
     }
@@ -494,6 +502,8 @@ final class CameraModel: ObservableObject {
             return ExposureScale.shutterLabel(currentShutter)
         case .whiteBalance:
             return "\(Int((currentTemperature / 50).rounded() * 50))K"
+        case .tint:
+            return Self.tintText(manual.tint)
         case .focus:
             return manual.lensPosition == nil ? "--" : String(format: "%.2f", currentLensPosition)
         }

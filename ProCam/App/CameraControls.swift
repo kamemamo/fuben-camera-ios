@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// カメラコントロール（iPhone 16 以降の側面のボタン）を、ISO・SS・WB・ピントのダイヤルにする。
+/// カメラコントロール（iPhone 16 以降の側面のボタン）を、ISO・SS・WB・ティント・ピントのダイヤルにする。
 /// 軽く 2 回押すと項目を選べ、指を滑らせると値が変わる。
 ///
 /// コントロールの値は「操作を受けるキュー」で書き換える決まりなので、キューはメインにして、
@@ -12,11 +12,13 @@ final class CameraControls: NSObject {
     private var isoPicker: AVCaptureIndexPicker?
     private var shutterPicker: AVCaptureIndexPicker?
     private var whiteBalancePicker: AVCaptureIndexPicker?
+    private var tintPicker: AVCaptureIndexPicker?
     private var focusSlider: AVCaptureSlider?
 
     private var isoStops: [Float] = []
     private var shutterStops: [Double] = []
     private var temperatureStops: [Float] = []
+    private var tintStops: [Float] = []
 
     /// カメラコントロールを操作中か（操作中は表示を外から動かさない）
     private(set) var isActive = false
@@ -64,6 +66,18 @@ final class CameraControls: NSObject {
         whiteBalancePicker = whiteBalance
         controls.append(whiteBalance)
 
+        // ティント（5 刻み。細かい値は画面のダイヤルで決める）
+        tintStops = stride(from: CameraModel.tintRange.lowerBound, through: CameraModel.tintRange.upperBound, by: 5)
+            .map { $0 }
+        let tint = AVCaptureIndexPicker("ティント", symbolName: "paintpalette",
+                                        localizedIndexTitles: tintStops.map(CameraModel.tintText))
+        tint.setActionQueue(.main) { [weak self] index in
+            MainActor.assumeIsolated { self?.selectTint(at: index) }
+        }
+        tint.isEnabled = caps.supportsManualWhiteBalance
+        tintPicker = tint
+        controls.append(tint)
+
         // ピント（0 が近く、1 が遠く）
         let focus = AVCaptureSlider("ピント", symbolName: "scope", in: 0...1, step: 0.01)
         focus.setActionQueue(.main) { [weak self] value in
@@ -92,6 +106,9 @@ final class CameraControls: NSObject {
         if let whiteBalancePicker, !temperatureStops.isEmpty {
             set(whiteBalancePicker, to: nearestLinearIndex(of: model.currentTemperature, in: temperatureStops))
         }
+        if let tintPicker, !tintStops.isEmpty {
+            set(tintPicker, to: nearestLinearIndex(of: model.manual.tint, in: tintStops))
+        }
         if let focusSlider {
             let value = min(max(model.currentLensPosition, 0), 1)
             if abs(focusSlider.value - value) > 0.005 { focusSlider.value = value }
@@ -116,6 +133,12 @@ final class CameraControls: NSObject {
         guard temperatureStops.indices.contains(index) else { return }
         show(.whiteBalance)
         model?.setTemperature(temperatureStops[index])
+    }
+
+    private func selectTint(at index: Int) {
+        guard tintStops.indices.contains(index) else { return }
+        show(.tint)
+        model?.setTint(tintStops[index])
     }
 
     // MARK: - 補助
