@@ -21,10 +21,6 @@ struct RulerDial: View {
 
     private var pointsPerUnit: Double { Double(tickSpacing) / tickInterval }
 
-    private var tickIndex: Int {
-        Int(((value - range.lowerBound) / tickInterval).rounded())
-    }
-
     var body: some View {
         Canvas { context, size in
             let mid = size.width / 2
@@ -72,7 +68,6 @@ struct RulerDial: View {
                 }
                 .onEnded { _ in dragStartValue = nil }
         )
-        .sensoryFeedback(.selection, trigger: tickIndex)
         .accessibilityRepresentation {
             Slider(value: $value, in: range)
         }
