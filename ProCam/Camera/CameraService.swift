@@ -112,8 +112,10 @@ final class CameraService: NSObject, @unchecked Sendable {
         }
     }
 
-    func setAnalysisOptions(histogram: Bool, peaking: Bool, meterMode: MeterMode, meterPoint: CGPoint?) {
-        analyzer.options = .init(histogram: histogram, peaking: peaking, meterMode: meterMode, meterPoint: meterPoint)
+    func setAnalysisOptions(histogram: Bool, peaking: Bool, meterMode: MeterMode, meterPoint: CGPoint?,
+                            colorPoint: CGPoint?) {
+        analyzer.options = .init(histogram: histogram, peaking: peaking, meterMode: meterMode, meterPoint: meterPoint,
+                                 colorPoint: colorPoint)
     }
 
     // MARK: - セッションの組み立て
@@ -371,7 +373,9 @@ final class CameraService: NSObject, @unchecked Sendable {
     // MARK: - タップした所を白にする
 
     /// point（プレビューの左上 (0,0)〜右下 (1,1)）の色が白（無彩色）になる色温度とティントを求める。
-    /// いまのゲインで写った色の偏りを、赤と青のゲインで打ち消す
+    /// いまのゲインで写った色の偏りを、赤と青のゲインで打ち消す。
+    /// ゲインを変えると、そのあとの色の処理（色を鮮やかにする変換など）で画面の色は 2〜3 倍動くので、
+    /// 控えめに直した値を返す。呼ぶ側は、測り直しながら何度か呼んで合わせる
     func whitePoint(at point: CGPoint, completion: @escaping @Sendable (WhitePointResult) -> Void) {
         analyzer.requestSample(at: point) { [weak self] sample in
             guard let self else { return }
@@ -383,17 +387,15 @@ final class CameraService: NSObject, @unchecked Sendable {
 
     private func computeWhitePoint(from sample: ColorSample?) -> WhitePointResult {
         guard let sample, let device = deviceInput?.device else { return .failed }
-        // 飛んでいる色は本当の比がわからない
-        if sample.maximum.max() > 0.97 { return .tooBright }
-        // ガンマを外して光の量に直す
-        let linear = SIMD3(pow(sample.average.x, 2.2), pow(sample.average.y, 2.2), pow(sample.average.z, 2.2))
-        if linear.min() < 0.004 { return .tooDark }
+        if sample.isTooBright { return .tooBright }
+        if sample.isTooDark { return .tooDark }
+        let linear = sample.linear
 
         let current = device.deviceWhiteBalanceGains
         var gains = AVCaptureDevice.WhiteBalanceGains(
-            redGain: current.redGain * linear.y / linear.x,
+            redGain: current.redGain * pow(linear.y / linear.x, 0.35),
             greenGain: current.greenGain,
-            blueGain: current.blueGain * linear.y / linear.z
+            blueGain: current.blueGain * pow(linear.y / linear.z, 0.35)
         )
         // ゲインは 1 以上でなければならないので、いちばん小さいものを 1 にそろえる
         let smallest = min(gains.redGain, gains.greenGain, gains.blueGain)
@@ -406,7 +408,8 @@ final class CameraService: NSObject, @unchecked Sendable {
         gains.blueGain = clamp(gains.blueGain, 1, maxGain)
 
         let values = device.temperatureAndTintValues(for: gains)
-        return .success(temperature: clamp(values.temperature, 2500, 9000), tint: clamp(values.tint, -150, 150))
+        return .success(temperature: clamp(values.temperature, 2500, 9000), tint: clamp(values.tint, -150, 150),
+                        cast: max(abs(sample.warmth), abs(sample.magenta)))
     }
 
     // MARK: - タップでピント

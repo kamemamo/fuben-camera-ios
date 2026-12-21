@@ -18,14 +18,12 @@ enum ManualControl: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 色を決める項目か（選んでいるとき、タップした所を白にする）
+    /// 色を決める項目か（選んでいるとき、タップした所をグレーと比べる）
     var isColor: Bool { self == .whiteBalance || self == .tint }
 }
 
 struct FocusMarker: Equatable {
-    enum Kind { case focus, whiteBalance }
     let point: CGPoint
-    var kind: Kind = .focus
     let id = UUID()
 }
 
@@ -80,7 +78,17 @@ final class CameraModel: ObservableObject {
     @Published private(set) var pointReading: MeterReading?
 
     // マニュアル（このアプリは常にマニュアル。ISO・SS などは触るまで自動）
-    @Published var selectedControl: ManualControl?
+    @Published var selectedControl: ManualControl? {
+        didSet {
+            if (oldValue?.isColor ?? false) != (selectedControl?.isColor ?? false) { updateAnalysis() }
+        }
+    }
+    /// グレーと比べる所（左上 (0,0)〜右下 (1,1)）。最初は中央
+    @Published private(set) var colorPoint = CGPoint(x: 0.5, y: 0.5)
+    /// グレーと比べる所の色（WB かティントを選んでいるときだけ測る）
+    @Published private(set) var colorSample: ColorSample?
+    /// 白に寄せている途中か
+    private var isMatchingWhite = false
     @Published private(set) var manual = ManualSettings()
     @Published private(set) var readout = ExposureReadout()
 
@@ -213,6 +221,18 @@ final class CameraModel: ObservableObject {
         if meter != analysis.meter { meter = analysis.meter }
         let point = displayedMeterPoint == nil ? nil : analysis.point
         if pointReading != point { pointReading = point }
+        let color = displayedColorPoint == nil ? nil : analysis.color
+        if colorSample != color { colorSample = color }
+    }
+
+    /// 画面に出す、グレーと比べる点。WB かティントを選んでいるときだけ出す
+    var displayedColorPoint: CGPoint? {
+        selectedControl?.isColor == true && capabilities.supportsManualWhiteBalance ? colorPoint : nil
+    }
+
+    /// 映像の値を画面に出すときの色空間
+    var previewColorSpace: Color.RGBColorSpace {
+        currentDevice?.activeColorSpace == .sRGB ? .sRGB : .displayP3
     }
 
     /// 画面に出す測光点。スポットでまだタップしていなければ中央
@@ -238,7 +258,9 @@ final class CameraModel: ObservableObject {
         let histogramOn = showHistogram
         let peakingOn = showPeaking
         service.setAnalysisOptions(histogram: histogramOn, peaking: peakingOn,
-                                   meterMode: meterMode, meterPoint: displayedMeterPoint)
+                                   meterMode: meterMode, meterPoint: displayedMeterPoint,
+                                   colorPoint: displayedColorPoint)
+        if displayedColorPoint == nil { colorSample = nil }
         if !histogramOn { histogram = nil }
         if !peakingOn { peakingImage = nil }
     }
@@ -325,12 +347,12 @@ final class CameraModel: ObservableObject {
     }
 
     /// プレビュー上の点をタップしたとき（point はプレビューの座標）。
-    /// ふだんはタップした所の明るさを測る。WB かティントを選んでいるときはそこを白にし、
+    /// ふだんはタップした所の明るさを測る。WB かティントを選んでいるときはそこをグレーと比べ、
     /// ピントを選んでいるときは一度だけピントを合わせて、合った位置で手動に固定する
     func tapPreview(at point: CGPoint) {
         switch selectedControl {
         case .whiteBalance, .tint:
-            setWhitePoint(at: point)
+            setColorPoint(at: point)
             return
         case .focus:
             break
@@ -355,34 +377,67 @@ final class CameraModel: ObservableObject {
         updateAnalysis()
     }
 
-    private func setWhitePoint(at point: CGPoint) {
-        guard let layer = previewLayer, capabilities.supportsManualWhiteBalance else { return }
-        let size = layer.bounds.size
-        guard size.width > 0, size.height > 0 else { return }
-        // ピーキング用の映像はプレビューと同じ向き・同じ縦横比なので、割合の位置がそのまま使える
-        let normalized = CGPoint(x: point.x / size.width, y: point.y / size.height)
-        focusMarker = FocusMarker(point: point, kind: .whiteBalance)
-        service.whitePoint(at: normalized) { [weak self] result in
-            Task { @MainActor in self?.applyWhitePoint(result) }
+    /// グレーと比べる所を決める（色はダイヤルで自分で合わせる）
+    private func setColorPoint(at point: CGPoint) {
+        guard let size = previewLayer?.bounds.size, size.width > 0, size.height > 0 else { return }
+        colorPoint = CGPoint(x: min(max(point.x / size.width, 0), 1), y: min(max(point.y / size.height, 0), 1))
+        colorSample = nil
+        updateAnalysis()
+    }
+
+    /// グレーと比べている所が白になるように、色温度とティントを決める。
+    /// 一度の計算では行き過ぎや不足が出るので、測り直しながら少しずつ寄せる
+    func matchWhitePoint() {
+        guard capabilities.supportsManualWhiteBalance, !isMatchingWhite else { return }
+        isMatchingWhite = true
+        Task {
+            await runWhiteMatch()
+            isMatchingWhite = false
         }
     }
 
-    private func applyWhitePoint(_ result: WhitePointResult) {
-        switch result {
-        case let .success(temperature, tint):
-            var m = manual
-            m.temperature = (temperature / 10).rounded() * 10
-            m.tint = tint.rounded()
-            updateManual(m)
-            showToast("タップした所を白にしました（\(Int(m.temperature ?? 0))K・ティント \(Self.tintText(m.tint))）")
-        case .tooBright:
-            showToast("明るすぎて色を測れません。白い所が飛ばない明るさにしてからタップしてください。")
-        case .tooDark:
-            showToast("暗すぎて色を測れません。もっと明るい白い所をタップしてください。")
-        case .failed:
-            showToast("色を読み取れませんでした。")
+    private func runWhiteMatch() async {
+        let point = colorPoint
+        for step in 0...Self.whiteMatchSteps {
+            let expected = manual
+            let result = await withCheckedContinuation { continuation in
+                service.whitePoint(at: point) { continuation.resume(returning: $0) }
+            }
+            // 途中で自分で値を動かしたり、比べる所を変えたりしたら、そこでやめる
+            guard manual.temperature == expected.temperature, manual.tint == expected.tint,
+                  colorPoint == point, displayedColorPoint != nil else { return }
+
+            switch result {
+            case let .success(temperature, tint, cast):
+                if cast < ColorSample.tolerance * 0.6 || (step == Self.whiteMatchSteps && cast < ColorSample.tolerance) {
+                    showToast("丸の所を白にしました（\(Int(currentTemperature))K・ティント \(Self.tintText(manual.tint))）")
+                    return
+                }
+                if step == Self.whiteMatchSteps {
+                    showToast("合わせきれませんでした。白かグレーの物で試してください。")
+                    return
+                }
+                var m = manual
+                m.temperature = (temperature / 10).rounded() * 10
+                m.tint = tint.rounded()
+                updateManual(m)
+                // 新しい値で写った映像が届くのを待つ
+                try? await Task.sleep(for: .milliseconds(180))
+            case .tooBright:
+                showToast("明るすぎて色を測れません。白い所が飛ばない明るさにしてください。")
+                return
+            case .tooDark:
+                showToast("暗すぎて色を測れません。もっと明るい白い所をタップしてください。")
+                return
+            case .failed:
+                showToast("色を読み取れませんでした。")
+                return
+            }
         }
     }
+
+    /// 白に寄せるときの、測り直しの回数の上限
+    private static let whiteMatchSteps = 10
 
     static func tintText(_ tint: Float) -> String {
         abs(tint) < 0.5 ? "0" : String(format: "%+.0f", tint)

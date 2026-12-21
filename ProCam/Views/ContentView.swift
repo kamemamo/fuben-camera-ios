@@ -222,7 +222,13 @@ struct ContentView: View {
                 LevelOverlay(angle: isLandscape ? level.angle - 90 : level.angle)
             }
             if let marker = model.focusMarker { FocusMarkerView(marker: marker) }
-            if let point = model.displayedMeterPoint {
+            if let point = model.displayedColorPoint {
+                // 色を合わせているあいだは、測光の点の代わりに、色を比べる点を出す
+                GeometryReader { geometry in
+                    ColorPointMarker()
+                        .position(x: point.x * geometry.size.width, y: point.y * geometry.size.height)
+                }
+            } else if let point = model.displayedMeterPoint {
                 GeometryReader { geometry in
                     SpotMeterMarker(reading: model.pointReading,
                                     canClear: model.meterPoint != nil,
@@ -245,6 +251,14 @@ struct ContentView: View {
             if let histogram = model.histogram {
                 HistogramOverlay(histogram: histogram)
                     .padding(10)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if model.displayedColorPoint != nil {
+                GrayComparisonView(sample: model.colorSample, colorSpace: model.previewColorSpace,
+                                   onMatch: model.matchWhitePoint)
+                    .padding(.trailing, 6)
+                    .padding(.bottom, 8)
             }
         }
         .overlay(alignment: .top) {

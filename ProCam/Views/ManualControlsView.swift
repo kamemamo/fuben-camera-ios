@@ -146,7 +146,7 @@ struct ManualControlsView: View {
 
     private func tapHint(for control: ManualControl) -> String {
         control.isColor
-            ? "プレビューの白い所をタップすると、そこを白に合わせます"
+            ? "白かグレーの物をタップし、2 つの色がそろうまで回します"
             : "プレビューをタップすると、そこにピントを合わせます"
     }
 

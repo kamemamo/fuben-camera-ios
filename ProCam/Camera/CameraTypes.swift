@@ -71,14 +71,38 @@ struct ManualSettings: Equatable, Sendable {
 }
 
 /// 映像の一部の色（値は 0〜1、ガンマのかかったまま）
-struct ColorSample: Sendable {
+struct ColorSample: Equatable, Sendable {
     var average: SIMD3<Float>
     var maximum: SIMD3<Float>
+
+    /// ガンマを外して光の量に直した色
+    var linear: SIMD3<Float> {
+        SIMD3(pow(max(average.x, 0), 2.2), pow(max(average.y, 0), 2.2), pow(max(average.z, 0), 2.2))
+    }
+
+    /// 飛んでいる色は本当の比がわからない
+    var isTooBright: Bool { maximum.max() > 0.97 }
+    /// 暗すぎる色は、ノイズで比があてにならない
+    var isTooDark: Bool { gray < 0.09 || average.min() < 0.03 }
+
+    /// 青〜黄の偏り（段）。プラスなら黄、マイナスなら青に寄っている
+    var warmth: Float { log2(linear.x / linear.z) }
+    /// 緑〜マゼンタの偏り（段）。プラスならマゼンタ、マイナスなら緑に寄っている
+    var magenta: Float { log2((linear.x * linear.z).squareRoot() / linear.y) }
+
+    /// 同じ明るさのグレーの値（ガンマのかかったまま）
+    var gray: Float {
+        pow(0.2126 * linear.x + 0.7152 * linear.y + 0.0722 * linear.z, 1 / 2.2)
+    }
+
+    /// これより偏りが小さければ、合っているとみなす（段）
+    static let tolerance: Float = 0.07
 }
 
-/// タップした所を白にした結果
+/// 白にするための次の値を求めた結果
 enum WhitePointResult: Sendable {
-    case success(temperature: Float, tint: Float)
+    /// cast は、いまの設定で残っている色の偏り（段）
+    case success(temperature: Float, tint: Float, cast: Float)
     case tooBright
     case tooDark
     case failed
@@ -114,6 +138,8 @@ struct FrameAnalysis: @unchecked Sendable {
     var meter: MeterReading?
     /// タップした所の明るさ
     var point: MeterReading?
+    /// グレーと比べる所の色
+    var color: ColorSample?
 }
 
 /// 測り方

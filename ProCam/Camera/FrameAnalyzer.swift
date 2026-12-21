@@ -10,6 +10,8 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         var meterMode: MeterMode = .centerWeighted
         /// 明るさを測る点（左上 (0,0)〜右下 (1,1)）。nil なら点では測らない
         var meterPoint: CGPoint?
+        /// グレーと比べる色を読む点。nil なら読まない
+        var colorPoint: CGPoint?
     }
 
     var onResult: (@Sendable (FrameAnalysis) -> Void)? {
@@ -113,6 +115,7 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         if options.histogram { result.histogram = histogram(of: image) }
         if options.peaking { result.peaking = peaking(of: image) }
         meter(image, options: options, into: &result)
+        if let point = options.colorPoint { result.color = colorSample(of: image, at: point) }
         onResult?(result)
     }
 
