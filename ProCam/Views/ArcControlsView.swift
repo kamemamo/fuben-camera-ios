@@ -58,7 +58,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     /// 横画面で右上に出す、保存形式と設定のボタン
     @ViewBuilder let menus: Menus
 
-    /// 縦画面で、円弧より上（切り替え・露出計・値）に使う高さ
+    /// 縦画面で、円弧より上（露出計・切り替え・値）に使う高さ
     private let headerHeight: CGFloat = 100
 
     private var group: ControlGroup { ControlGroup(containing: model.selectedControl) }
@@ -103,10 +103,10 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     private func portraitHeader(size: CGSize, radius: CGFloat) -> some View {
         ZStack {
             VStack(spacing: 2) {
-                groupPicker
-                    .padding(.top, 2)
                 ExposureMeterView(offset: model.meterOffset, mode: model.meterMode,
                                   onModeTap: model.cycleMeterMode, dense: true)
+                    .padding(.top, 4)
+                groupPicker
                 Spacer(minLength: 0)
             }
             exposureInfo
@@ -131,11 +131,11 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
         let height = max(size.height - radius - 14, 0)
 
         return HStack(spacing: 0) {
-            // 左：何を動かすか、いまの明るさ
+            // 左：いまの明るさ、何を動かすか
             VStack(alignment: .leading, spacing: 12) {
-                groupPicker
                 ExposureMeterView(offset: model.meterOffset, mode: model.meterMode,
                                   onModeTap: model.cycleMeterMode, compact: true)
+                groupPicker
                 Spacer(minLength: 0)
                 valueLabel(.left)
             }
