@@ -61,6 +61,11 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ## このバージョンの新機能（4000）
 
+### 1.2（ビルド 4）
+
+・左下の写真をタップすると、いま撮った写真をアプリの中で見られるようにしました。写真アプリで別の写真が開くことがあったのを直しました
+・露出計を上に、「露出」「色」「ピント」のボタンを下に入れ替えました
+
 ### 1.1（ビルド 3）
 
 ・画面の左右の下に、円弧のダイヤルを置きました。親指でなぞって値を変えます
@@ -92,13 +97,13 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ## 審査へのメモ（App Review への情報、4000）
 
-2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 でもこのメモの欄に入れておく。
+2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 からも、このメモの欄に入れておく。
 
 ```
-This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.1 (build 3).
+This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.2 (build 4).
 
 1. SCREEN RECORDING
-A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Version 1.1 has the same features. Only the layout of the controls changed: two arc-shaped dials at the bottom corners replace the single straight dial, and support for the Camera Control and volume buttons was removed. Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
+A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then, version 1.1 changed the layout of the controls: two arc-shaped dials at the bottom corners replaced the single straight dial, and support for the Camera Control and volume buttons was removed. Version 1.2 adds an in-app viewer for the last photo taken, and moves the exposure meter above the 露出 / 色 / ピント buttons. Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
 
 2. PURPOSE AND AUDIENCE
 This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, in the same way as M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
@@ -112,6 +117,7 @@ No login, setup or sample files are needed. Please use a physical iPhone, becaus
 - With 色 selected, tap a white or gray object to compare its color with a neutral gray. "合わせる" (Match) sets white balance and tint once.
 - With ピント selected, tap the preview to focus once on that spot and lock the focus.
 - Press the round shutter button. The photo is saved to the Photos library, after the user allows adding photos.
+- Tap the small thumbnail at the bottom left to view the last photo in the app. Pinch or double-tap to zoom. The app only shows its own last photo and does not read the Photos library.
 - The slider icon at the top opens display options: grid, level, histogram, peaking, metering mode and image processing.
 
 4. EXTERNAL SERVICES

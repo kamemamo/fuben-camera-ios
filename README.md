@@ -10,9 +10,9 @@
 
 Android 版：[fuben-camera-android](https://github.com/kamemamo/fuben-camera-android)
 
-<img src="docs/screenshot.png" width="300" alt="撮影画面：真ん中にスポットで測った点とゾーン、下に露出計と F値・EV、左右の下の角にシャッタースピードと ISO の円弧のダイヤル">
+<img src="docs/screenshot.png" width="300" alt="撮影画面：写真の下に露出計と「露出・色・ピント」のボタン、F値・EV、左右の下の角にシャッタースピードと ISO の円弧のダイヤル">
 
-スポットで真ん中を測り、−2.9 段・ゾーン II と出ているところです。真ん中の線は水準器です。
+中央重点で測り、−0.4 段と出ているところです。真ん中の線は水準器で、水平になると黄色になります。
 
 ## できること
 
