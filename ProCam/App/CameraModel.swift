@@ -108,9 +108,6 @@ final class CameraModel: ObservableObject {
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
     private var toastTask: Task<Void, Never>?
-    private lazy var cameraControls = CameraControls(model: self)
-    /// カメラコントロールを最後に作ったときの範囲（同じなら作り直さず、選んでいる項目を保つ）
-    private var controlsCapabilities: DeviceCapabilities?
     /// これより前は、まだ決めていない値を固定しない（カメラが測り終えるのを待つ）
     private var lockNotBefore = Date.distantFuture
     private let defaults = UserDefaults.standard
@@ -208,10 +205,6 @@ final class CameraModel: ObservableObject {
         // まだ決めていない値は、カメラが明るさなどを測り終えてから固定する
         lockNotBefore = Date().addingTimeInterval(0.8)
 
-        if controlsCapabilities != state.capabilities {
-            controlsCapabilities = state.capabilities
-            service.setControls(cameraControls.makeControls(), delegate: cameraControls)
-        }
         setUpRotation()
     }
 
@@ -454,7 +447,6 @@ final class CameraModel: ObservableObject {
     private func updateManual(_ new: ManualSettings) {
         manual = new
         service.setManual(new)
-        cameraControls.sync()
     }
 
     var isoStops: [Float] { ExposureScale.isoStops(in: capabilities) }

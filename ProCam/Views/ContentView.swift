@@ -1,4 +1,3 @@
-import AVKit
 import SwiftUI
 
 struct ContentView: View {
@@ -15,11 +14,6 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color.black
-                // 音量ボタンやカメラコントロールでシャッターを切る
-                // （画面全体に付けると、安全領域の外で指を受けなくなるので、背景にだけ付ける）
-                .onCameraCaptureEvent { event in
-                    if event.phase == .ended { model.capture() }
-                }
             switch model.authState {
             case .unknown:
                 ProgressView().tint(.white)

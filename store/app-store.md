@@ -41,13 +41,13 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 ・F 値と露出値（設定の EV・被写体の EV）を表示
 
 ■ 色とピント
-・ホワイトバランスは 2500〜9000K を 100K ずつ
+・ホワイトバランスは 2500〜9000K を 50K ずつ
 ・ティントで、緑〜マゼンタのずれも決められます
 ・白かグレーの物をタップすると、写った色と、同じ明るさのグレーが並びます。2 つがそろうまでダイヤルを回して合わせます。「合わせる」を押すと、まとめて合わせることもできます
-・ピントはダイヤルで手動。タップした所に一度だけ合わせて固定することもできます
+・ピントは左のダイヤルで大まかに、右で細かく、手動で合わせます。タップした所に一度だけ合わせて固定することもできます
 
 ■ 操作と表示
-・カメラコントロール（iPhone 16 以降）で ISO・シャッタースピード・WB・ティント・ピントを操作
+・左右の下の角にある円弧のダイヤルを、親指でなぞって値を変えます。「露出」「色」「ピント」を切り替えて使います
 ・ヒストグラム、ピーキング、グリッド、水準器
 ・縦向きと横向きの画面
 ・レンズの切り替え（超広角・広角・望遠など）
@@ -59,13 +59,24 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ビデオはありません。
 
+## このバージョンの新機能（4000）
+
+### 1.1（ビルド 3）
+
+・画面の左右の下に、円弧のダイヤルを置きました。親指でなぞって値を変えます
+・シャッタースピードと ISO を、左右の手で同時に動かせます
+・「露出」「色」「ピント」を切り替えて使います。色はティントと色温度、ピントは大まかな調整と細かい調整が左右に並びます
+・横向きでは、写真を真ん中に、円弧を画面の左右に出します
+・カメラコントロールと音量ボタンでの操作はなくしました。撮影は画面のシャッターボタンで行います
+
 ## キーワード（100、カンマ区切り）
 
 マニュアル,手動,露出,露出計,RAW,ISO,シャッタースピード,ゾーンシステム,写真,勉強,一眼,ホワイトバランス
 
 ## スクリーンショット
 
-- 6.9 インチ（1320×2868）：`docs/screenshot.png` の元の画像（README 用に縮める前の、iPhone 16 Pro Max のスクリーンショット）を使う。1 枚から出せる。
+- 必須は 6.3 インチ（1206×2622、横は 2622×1206）。6.9 インチ（1320×2868、横は 2868×1320）も入れておく。1.1 では縦と横を 1 枚ずつ載せた。
+- 画面は `xcrun devicectl device capture screenshot` で Mac から撮れる。透明の情報は落としてから上げる。
 
 ## App のプライバシー（「データの収集」）
 
@@ -81,13 +92,13 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ## 審査へのメモ（App Review への情報、4000）
 
-2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、App Review への返信と、このメモの欄の両方に入れる。画面の録画は返信に付ける。
+2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 でもこのメモの欄に入れておく。
 
 ```
-This is the information requested under Guideline 2.1 for "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.0 (build 2).
+This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.1 (build 3).
 
 1. SCREEN RECORDING
-A recording made on a physical iPhone 16 Pro Max is attached to our reply in App Store Connect. It starts with launching the app and shows the typical flow. The app has no accounts, no user-generated content sharing, and no paid content.
+A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Version 1.1 has the same features. Only the layout of the controls changed: two arc-shaped dials at the bottom corners replace the single straight dial, and support for the Camera Control and volume buttons was removed. Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
 
 2. PURPOSE AND AUDIENCE
 This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, in the same way as M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
@@ -95,10 +106,10 @@ This is a fully manual camera for people learning photography. Most phone camera
 3. HOW TO USE
 No login, setup or sample files are needed. Please use a physical iPhone, because the app needs a camera.
 - Launch the app and allow camera access. At launch the camera measures the scene once, and the values are then locked. After that, only the user changes them.
-- Tap ISO, SS (shutter speed), WB, ティント (tint) or ピント (focus) at the bottom, then drag the dial to change the value.
+- Choose 露出 (exposure), 色 (color) or ピント (focus), then drag the two arc-shaped dials at the bottom left and right corners with your thumbs. Exposure: left is SS (shutter speed), right is ISO. Color: left is ティント (tint), right is WB (color temperature). Focus: left is coarse, right is fine.
 - The exposure meter shows how far the setting is from correct exposure, from -3 to +3 EV. The preview gets brighter or darker with the settings.
-- With ISO or SS selected, tap the preview to measure the brightness of that spot.
-- With WB or ティント selected, tap a white or gray object to compare its color with a neutral gray. "合わせる" (Match) sets white balance and tint once.
+- With 露出 selected, tap the preview to measure the brightness of that spot.
+- With 色 selected, tap a white or gray object to compare its color with a neutral gray. "合わせる" (Match) sets white balance and tint once.
 - With ピント selected, tap the preview to focus once on that spot and lock the focus.
 - Press the round shutter button. The photo is saved to the Photos library, after the user allows adding photos.
 - The slider icon at the top opens display options: grid, level, histogram, peaking, metering mode and image processing.
