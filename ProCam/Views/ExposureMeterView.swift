@@ -7,7 +7,7 @@ struct ExposureMeterView: View {
     /// 測り方（押すと次の測り方に切り替える）
     var mode: MeterMode = .centerWeighted
     var onModeTap: () -> Void = {}
-    /// 幅の狭い場所（横向き画面のサイドパネル）用に、数字を上・バーを下に並べる
+    /// 幅の狭い場所（横向き画面のプレビューの横）用に、数字を上・バーを下に並べる
     var compact = false
     /// 高さを詰めた形（縦画面で、プレビューとシャッターのあいだに収めるとき）
     var dense = false
@@ -37,13 +37,14 @@ struct ExposureMeterView: View {
     var body: some View {
         Group {
             if compact {
-                VStack(spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
                         Text(stateText)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(color)
                         modeButton
-                        Spacer()
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(valueText)
                             .font(.system(size: 22, weight: .bold, design: .monospaced))
                             .foregroundStyle(color)
@@ -51,8 +52,9 @@ struct ExposureMeterView: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.6))
                     }
-                    .padding(.horizontal, 6)
                     meterBar
+                        // 帯の内側の余白のぶん、左右にはみ出させて文字と端をそろえる
+                        .padding(.horizontal, -8)
                 }
             } else if dense {
                 HStack(spacing: 8) {

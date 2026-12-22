@@ -6,13 +6,20 @@ struct ContentView: View {
     @StateObject private var level = LevelMonitor()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// 画面の安全領域（カメラの穴、丸い角、ホームバーを避けるための余白）
+    @State private var safeArea = EdgeInsets()
 
     /// iPhone を横に持っているとき（縦方向が狭い）
     private var isLandscape: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.black
+                // 音量ボタンやカメラコントロールでシャッターを切る
+                // （画面全体に付けると、安全領域の外で指を受けなくなるので、背景にだけ付ける）
+                .onCameraCaptureEvent { event in
+                    if event.phase == .ended { model.capture() }
+                }
             switch model.authState {
             case .unknown:
                 ProgressView().tint(.white)
@@ -22,9 +29,17 @@ struct ContentView: View {
                 cameraScreen
             }
         }
+        // 円弧は画面の端まであるので、画面全体を安全領域の外まで広げ、余白は部品ごとに付ける
+        .ignoresSafeArea()
+        .background {
+            Color.clear
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
+        }
         .preferredColorScheme(.dark)
         .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
+        // 下の端の近くで円弧を回すので、ホームへ戻る操作を 2 回目のなぞりまで待たせる
+        // （ホームバーを隠す指定と一緒に使うと効かないため、ホームバーは隠さない）
+        .defersSystemGestures(on: .bottom)
         .task { await model.start() }
         .onAppear { updateLevel() }
         .onChange(of: model.showLevel) { updateLevel() }
@@ -40,10 +55,6 @@ struct ContentView: View {
                 break
             }
         }
-        // 音量ボタンやカメラコントロールでシャッターを切る
-        .onCameraCaptureEvent { event in
-            if event.phase == .ended { model.capture() }
-        }
     }
 
     private func updateLevel() {
@@ -52,40 +63,56 @@ struct ContentView: View {
 
     // MARK: - 画面全体
 
-    /// 縦向き：上にバー、中央にプレビュー（3:4）、下にシャッター。
-    /// 横向き：左にプレビュー（4:3）、中央にマニュアルパネル、右にシャッターの列。
+    /// 縦向き：上にバー、中央にプレビュー（3:4）、下に円弧のダイヤルとシャッター。
+    /// 横向き：真ん中にプレビュー（4:3）、左右に円弧のダイヤルと操作。
     /// 並べ方だけを切り替え、プレビューは同じものを使い続ける
     /// （作り直すとカメラ映像のつなぎ直しが起きて、しばらく画面が黒くなる）。
     private var cameraScreen: some View {
-        let layout = isLandscape
-            ? AnyLayout(HStackLayout(spacing: 10))
-            : AnyLayout(VStackLayout(spacing: 0))
-        return layout {
-            if !isLandscape {
-                portraitTopBar
-            }
-
-            previewArea(aspectRatio: isLandscape ? 4.0 / 3.0 : 3.0 / 4.0)
-                // 写真に被るのはレンズの切り替えだけにする
-                .overlay(alignment: .bottom) {
-                    lensSelector.padding(.bottom, 10)
+        GeometryReader { geometry in
+            let layout = isLandscape
+                ? AnyLayout(ZStackLayout())
+                : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                if !isLandscape {
+                    portraitTopBar
+                        .padding(.top, safeArea.top)
                 }
-                .frame(maxWidth: .infinity, maxHeight: isLandscape ? .infinity : nil)
 
-            if isLandscape {
-                ManualControlsView(model: model, isSidePanel: true)
-                    .frame(width: 210)
-                landscapeControlColumn
-            } else {
-                // 操作パネルはプレビューとシャッターのあいだの黒い所に置く
-                ManualControlsView(model: model)
-                    .padding(.top, 4)
-                Spacer(minLength: 0)
-                portraitBottomBar
+                previewArea(aspectRatio: isLandscape ? 4.0 / 3.0 : 3.0 / 4.0)
+                    // 写真に被るのはレンズの切り替えだけにする
+                    .overlay(alignment: .bottom) {
+                        lensSelector.padding(.bottom, 10)
+                    }
+                    .padding(.vertical, isLandscape ? 8 : 0)
+                    .padding(.horizontal, isLandscape ? landscapeSideWidth : 0)
+                    .padding(isLandscape ? safeArea : EdgeInsets())
+                    .frame(maxWidth: .infinity, maxHeight: isLandscape ? .infinity : nil)
+                    // 縦向きでは、先にプレビューの大きさを決めて、残りを操作パネルにする
+                    .layoutPriority(isLandscape ? 0 : 1)
+
+                ArcControlsView(model: model, isLandscape: isLandscape, safeArea: safeArea,
+                                sideWidth: landscapeSideWidth) {
+                    shutterButton
+                } thumbnail: {
+                    thumbnailButton
+                } flip: {
+                    flipButton
+                } menus: {
+                    HStack(spacing: 0) {
+                        formatMenu
+                        Spacer(minLength: 0)
+                        savingIndicator
+                        settingsMenu
+                    }
+                }
+                .frame(minHeight: 200 + (isLandscape ? 0 : safeArea.bottom))
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .padding(.vertical, isLandscape ? 8 : 0)
     }
+
+    /// 横画面でプレビューの左右に最低限空ける幅（安全領域の内側）
+    private let landscapeSideWidth: CGFloat = 122
 
     private var portraitTopBar: some View {
         HStack {
@@ -97,33 +124,6 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 40)
-    }
-
-    private var portraitBottomBar: some View {
-        HStack {
-            thumbnailButton
-            Spacer()
-            shutterButton
-            Spacer()
-            flipButton
-        }
-        .padding(.horizontal, 30)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-    }
-
-    private var landscapeControlColumn: some View {
-        VStack(spacing: 14) {
-            formatMenu
-            settingsMenu
-            savingIndicator
-            Spacer(minLength: 0)
-            shutterButton
-            Spacer(minLength: 0)
-            flipButton
-            thumbnailButton
-        }
-        .frame(width: 84)
     }
 
     // MARK: - 設定のボタン
@@ -318,7 +318,7 @@ struct ContentView: View {
                     Color.white.opacity(0.12)
                 }
             }
-            .frame(width: 52, height: 52)
+            .frame(width: 38, height: 38)
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
@@ -344,9 +344,9 @@ struct ContentView: View {
             model.flipCamera()
         } label: {
             Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.white)
-                .frame(width: 52, height: 52)
+                .frame(width: 40, height: 40)
                 .background(.white.opacity(0.12), in: Circle())
         }
         .buttonStyle(.plain)
