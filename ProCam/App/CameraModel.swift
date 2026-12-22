@@ -98,6 +98,9 @@ final class CameraModel: ObservableObject {
     /// レンズを切り替えるあいだ、プレビューに残しておく直前の映像
     @Published private(set) var switchSnapshot: CGImage?
     @Published private(set) var lastThumbnail: UIImage?
+    /// 最後に保存した写真（左下の小さな写真を押したときに出す）
+    @Published private(set) var lastPhoto: CapturedPhoto?
+    @Published var showsPhotoViewer = false
     @Published private(set) var shutterBlink = false
     @Published private(set) var focusMarker: FocusMarker?
     @Published private(set) var toast: String?
@@ -113,6 +116,7 @@ final class CameraModel: ObservableObject {
     private let defaults = UserDefaults.standard
 
     init() {
+        CapturedPhoto.deleteAll()
         captureFormat = CaptureFormat(rawValue: defaults.string(forKey: "captureFormat") ?? "") ?? .heif
         preferProRAW = defaults.object(forKey: "preferProRAW") as? Bool ?? true
         showGrid = defaults.object(forKey: "showGrid") as? Bool ?? false
@@ -309,7 +313,12 @@ final class CameraModel: ObservableObject {
 
     private func finishCapture(_ result: CaptureResult) {
         capturesInFlight = max(0, capturesInFlight - 1)
-        if let thumbnail = result.thumbnail { lastThumbnail = thumbnail }
+        // 保存できなかった写真は出さない（小さな写真と、押して開く写真をいつもそろえる）
+        if result.errorMessage == nil {
+            lastThumbnail = result.thumbnail
+            lastPhoto?.delete()
+            lastPhoto = result.photo
+        }
         if let message = result.errorMessage {
             showToast(message)
         } else if let note = result.note {
@@ -436,6 +445,16 @@ final class CameraModel: ObservableObject {
         abs(tint) < 0.5 ? "0" : String(format: "%+.0f", tint)
     }
 
+    /// 撮った写真を見る。まだ何も撮っていなければ写真アプリを開く
+    func showLastPhoto() {
+        if lastPhoto != nil || capturesInFlight > 0 {
+            showsPhotoViewer = true
+        } else {
+            openPhotos()
+        }
+    }
+
+    /// 写真アプリを開く。決まった 1 枚を開く方法は iOS にないので、前に見ていた写真が出ることがある
     func openPhotos() {
         if let url = URL(string: "photos-redirect://") {
             UIApplication.shared.open(url)

@@ -119,6 +119,8 @@ struct DeviceState: @unchecked Sendable {
 /// 1 回の撮影結果
 struct CaptureResult: @unchecked Sendable {
     var thumbnail: UIImage?
+    /// 保存できたときだけ入る
+    var photo: CapturedPhoto?
     var errorMessage: String?
     var note: String?
 }

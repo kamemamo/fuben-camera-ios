@@ -34,6 +34,10 @@ struct ContentView: View {
         // 下の端の近くで円弧を回すので、ホームへ戻る操作を 2 回目のなぞりまで待たせる
         // （ホームバーを隠す指定と一緒に使うと効かないため、ホームバーは隠さない）
         .defersSystemGestures(on: .bottom)
+        .fullScreenCover(isPresented: $model.showsPhotoViewer) {
+            PhotoViewer(photo: model.lastPhoto, isSaving: model.capturesInFlight > 0,
+                        message: model.toast, onOpenPhotos: model.openPhotos)
+        }
         .task { await model.start() }
         .onAppear { updateLevel() }
         .onChange(of: model.showLevel) { updateLevel() }
@@ -301,7 +305,7 @@ struct ContentView: View {
 
     private var thumbnailButton: some View {
         Button {
-            model.openPhotos()
+            model.showLastPhoto()
         } label: {
             Group {
                 if let thumbnail = model.lastThumbnail {
@@ -316,7 +320,7 @@ struct ContentView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("写真アプリを開く")
+        .accessibilityLabel(model.lastPhoto == nil ? "写真アプリを開く" : "撮った写真を見る")
     }
 
     private var shutterButton: some View {

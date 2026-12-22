@@ -86,7 +86,9 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
     }
 
     private func finish() {
-        completion(CaptureResult(thumbnail: thumbnail, errorMessage: errorMessage, note: note))
+        // RAW+HEIF では、写真アプリで表に出るほうと同じ HEIF を見せる
+        let photo = errorMessage == nil ? (processedData ?? rawData).flatMap(CapturedPhoto.init(data:)) : nil
+        completion(CaptureResult(thumbnail: thumbnail, photo: photo, errorMessage: errorMessage, note: note))
     }
 }
 
