@@ -6,6 +6,8 @@
 
 自動露出・オートフォーカス・オートホワイトバランスはありません。ISO・シャッタースピード・ホワイトバランス・ピントを自分で決めて、露出計を見ながら撮ります。わざと「不便」にして、露出の考え方を身につけるのが目的です。
 
+**[App Store でダウンロード](https://apps.apple.com/jp/app/id6849853076)**（無料、iOS 18 以降の iPhone）
+
 Android 版：[fuben-camera-android](https://github.com/kamemamo/fuben-camera-android)
 
 <img src="docs/screenshot.png" width="300" alt="撮影画面：左上にヒストグラム、真ん中にスポットで測った点とゾーン、下に露出計・F値と EV・ISO などの項目">
@@ -42,14 +44,14 @@ Android 版：[fuben-camera-android](https://github.com/kamemamo/fuben-camera-an
 ## 必要なもの
 
 - iOS 18 以降の iPhone（カメラコントロールは iPhone 16 以降）
-- Xcode（ビルドに使います）
+- Xcode（自分でビルドするとき）
 
 iPhone 16 Pro Max で動かしています。カメラを使うので、シミュレーターでは撮影できません。
 
 ## ビルドのしかた
 
 1. `ProCam.xcodeproj` を Xcode で開きます。
-2. ターゲット「ProCam」の「Signing & Capabilities」で、自分のチーム（Apple ID）を選びます。必要なら、バンドル ID（`com.mamoru.ProCam`）も自分のものに変えます。
+2. ターゲット「ProCam」の「Signing & Capabilities」で、自分のチーム（Apple ID）を選びます。バンドル ID（`com.kamemamo.fubencamera`）も、自分のものに変えます（App Store で公開しているアプリの ID なので、そのままでは使えません）。
 3. iPhone をつないで実行します。
 
 コマンドで入れるときは、たとえば次のようにします（`<デバイスID>` は `xcrun devicectl list devices` で調べます）。
