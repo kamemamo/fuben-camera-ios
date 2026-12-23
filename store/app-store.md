@@ -82,6 +82,12 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 - 必須は 6.3 インチ（1206×2622、横は 2622×1206）。6.9 インチ（1320×2868、横は 2868×1320）も入れておく。1.1 では縦と横を 1 枚ずつ載せた。
 - 画面は `xcrun devicectl device capture screenshot` で Mac から撮れる。透明の情報は落としてから上げる。
+- 1.2 で載せた画像は、このフォルダに置いてある。
+
+| 大きさ | 縦 | 横 |
+|---|---|---|
+| 6.9 インチ | `store/screenshot-6.9-portrait.png` | `store/screenshot-6.9-landscape.png` |
+| 6.3 インチ | `store/screenshot-6.3-portrait.png` | `store/screenshot-6.3-landscape.png` |
 
 ## App のプライバシー（「データの収集」）
 
