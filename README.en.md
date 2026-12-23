@@ -8,7 +8,9 @@ A **fully manual** camera app for learning photography. "Fuben" (不便) is Japa
 
 There is no auto exposure, no continuous autofocus and no auto white balance. You set ISO, shutter speed, white balance and focus yourself, and shoot by the exposure meter. It is inconvenient on purpose, so that you learn how exposure works.
 
-The English interface is new in version 1.3, which is not on the App Store yet. The app is free and needs an iPhone with iOS 18 or later. The current version, in Japanese only, is on the [App Store in Japan](https://apps.apple.com/jp/app/id6849853076).
+**[Download on the App Store](https://apps.apple.com/us/app/id6849853076)** (free, for iPhone with iOS 18 or later)
+
+Available in the United States, the United Kingdom, Canada, Australia, New Zealand and Japan. The English interface was added in version 1.3.
 
 Android version: [fuben-camera-android](https://github.com/kamemamo/fuben-camera-android) (in Japanese)
 
