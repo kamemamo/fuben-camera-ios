@@ -45,6 +45,7 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 ・ティントで、緑〜マゼンタのずれも決められます
 ・白かグレーの物をタップすると、写った色と、同じ明るさのグレーが並びます。2 つがそろうまでダイヤルを回して合わせます。「合わせる」を押すと、まとめて合わせることもできます
 ・ピントは左のダイヤルで大まかに、右で細かく、手動で合わせます。タップした所に一度だけ合わせて固定することもできます
+・二重の像を重ねる、上下の像をつなげる、という昔のカメラのような合わせ方も選べます
 
 ■ 操作と表示
 ・左右の下の角にある円弧のダイヤルを、親指でなぞって値を変えます。「露出」「色」「ピント」を切り替えて使います
@@ -61,8 +62,9 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ## このバージョンの新機能（4000）
 
-### 1.3（ビルド 5）
+### 1.3（ビルド 6）
 
+・ピントの合わせ方を 2 つ足しました。レンジファインダーのように二重の像を重ねるか、一眼レフのスプリットのように上下の像をつなげて合わせます。設定の「ピントの合わせ方」で選べます
 ・英語の画面を足しました。iPhone の言語に合わせて切り替わります
 ・iPhone SE と、「画面表示の拡大」を使っているときに、シャッターと数字が重なっていたのを直しました
 
@@ -111,10 +113,10 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 からも、このメモの欄に入れておく。
 
 ```
-This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3 (build 5).
+This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3 (build 6).
 
 1. SCREEN RECORDING
-A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then, version 1.1 changed the layout of the controls: two arc-shaped dials at the bottom corners replaced the single straight dial, and support for the Camera Control and volume buttons was removed. Version 1.2 adds an in-app viewer for the last photo taken, and moves the exposure meter above the Exposure / Color / Focus buttons. Version 1.3 adds an English user interface and fixes overlapping controls on small screens (iPhone SE and Display Zoom). Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
+A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then, version 1.1 changed the layout of the controls: two arc-shaped dials at the bottom corners replaced the single straight dial, and support for the Camera Control and volume buttons was removed. Version 1.2 adds an in-app viewer for the last photo taken, and moves the exposure meter above the Exposure / Color / Focus buttons. Version 1.3 adds an English user interface and two optional focusing aids, and fixes overlapping controls on small screens (iPhone SE and Display Zoom). Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
 
 2. PURPOSE AND AUDIENCE
 This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, in the same way as M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
@@ -128,6 +130,7 @@ No login, setup or sample files are needed. Please use a physical iPhone, becaus
 - With Exposure selected, tap the preview to measure the brightness of that spot.
 - With Color selected, tap a white or gray object to compare its color with a neutral gray. "Match" (合わせる) sets white balance and tint once.
 - With Focus selected, tap the preview to focus once on that spot and lock the focus.
+- Optional: slider icon > Focusing aid (ピントの合わせ方) > Double image or Split image. Tap your subject: the camera measures that spot once and puts the lens back. Turn the dials until the images line up.
 - Press the round shutter button. The photo is saved to the Photos library, after the user allows adding photos.
 - Tap the small thumbnail at the bottom left to view the last photo in the app. Pinch or double-tap to zoom. The app only shows its own last photo and does not read the Photos library.
 - The slider icon at the top opens display options: grid, level, histogram, peaking, metering mode and image processing.

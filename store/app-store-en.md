@@ -38,6 +38,7 @@ COLOR AND FOCUS
 • Tint, from green to magenta
 • Tap something white or gray to see the captured color next to a gray of the same brightness, then turn the dials until the two match. Or tap Match to set both at once
 • Focus by hand, with a coarse dial on the left and a fine dial on the right. You can also tap to focus once on a spot and lock it there
+• Or focus by eye, as on classic cameras: line up a double image or a split image
 
 CONTROLS AND DISPLAY
 • Two arc-shaped dials in the bottom corners, turned with your thumbs. Switch them between Exposure, Color and Focus
@@ -54,8 +55,9 @@ This app does not record video. It is free, has no ads, and collects no data.
 
 ## このバージョンの新機能（4000）
 
-### 1.3（ビルド 5）
+### 1.3（ビルド 6）
 
+• Two new ways to focus by eye: line up a double image, like a rangefinder, or a split image, like an old SLR. Choose one under Focusing aid in the settings
 • Fuben Camera is now available in English
 • Fixed controls that overlapped on iPhone SE and when Display Zoom is on
 
