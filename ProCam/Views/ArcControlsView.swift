@@ -75,13 +75,15 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
         GeometryReader { geometry in
             let size = geometry.size
             let radius = radius(in: size)
+            let spots = spots(in: size, radius: radius)
             ZStack {
                 if isLandscape {
                     landscapeColumns(size: size, radius: radius)
                 } else {
-                    portraitHeader(size: size, radius: radius)
+                    portraitHeader(size: size, radius: radius, infoY: spots.infoY)
                     shutter
-                        .position(x: size.width / 2, y: size.height - 72)
+                        .scaleEffect(spots.shutterScale)
+                        .position(x: size.width / 2, y: spots.shutterY)
                 }
 
                 HStack(alignment: .bottom, spacing: 0) {
@@ -91,11 +93,12 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
 
-                // 角の丸い画面で欠けない位置
                 thumbnail
-                    .position(x: 39, y: size.height - 42)
+                    .scaleEffect(spots.sideScale)
+                    .position(x: spots.sideInset, y: spots.sideY)
                 flip
-                    .position(x: size.width - 39, y: size.height - 42)
+                    .scaleEffect(spots.sideScale)
+                    .position(x: size.width - spots.sideInset, y: spots.sideY)
             }
         }
     }
@@ -108,8 +111,56 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
 
     // MARK: - 並べ方
 
-    private func portraitHeader(size: CGSize, radius: CGFloat) -> some View {
-        ZStack {
+    /// シャッター・露出の数字・左右の小さいボタンの置き場所
+    private struct Spots {
+        var shutterY: CGFloat
+        var shutterScale: CGFloat = 1
+        var infoY: CGFloat
+        /// 小さいボタンの中心の、画面の左右の端からの距離
+        var sideInset: CGFloat
+        var sideY: CGFloat
+        var sideScale: CGFloat = 1
+    }
+
+    private func spots(in size: CGSize, radius: CGFloat) -> Spots {
+        let height = size.height
+        // ふだんの位置。小さいボタンは円弧の内側の、角の丸い画面で欠けない所に置く
+        let regular = Spots(shutterY: height - 72, infoY: height - radius, sideInset: 39, sideY: height - 42)
+        // 円弧がこれより小さいと、シャッターと数字が重なる（ホームボタンのある iPhone や、画面表示の拡大）
+        guard !isLandscape, radius < 130 else { return regular }
+
+        // シャッターを少し小さくして下げ、数字はそのすぐ上に置く
+        let shutterSize: CGFloat = 64
+        let shutterY = height - max(shutterSize / 2 + 4, safeArea.bottom + shutterSize / 2 + 2)
+        let infoHeight: CGFloat = 48
+        var spots = regular
+        spots.shutterY = shutterY
+        spots.shutterScale = shutterSize / 80
+        spots.infoY = min(regular.infoY, shutterY - shutterSize / 2 - 8 - infoHeight / 2)
+
+        // 小さいボタンは、円弧の内側か、円弧とシャッターのあいだの、大きく置けるほうへ
+        let inner = radius - ArcDial.bandWidth
+        let insideScale = min(inner / 84, 1)
+        let rise = height - shutterY
+        let dialEdge = max(radius * radius - rise * rise, 0).squareRoot()
+        let gap = size.width / 2 - shutterSize / 2 - dialEdge
+        let betweenScale = min((gap - 4) / 40, 1)
+        if betweenScale > insideScale {
+            spots.sideScale = betweenScale
+            spots.sideInset = dialEdge + gap / 2
+            spots.sideY = shutterY
+        } else {
+            spots.sideScale = insideScale
+            spots.sideInset = regular.sideInset * insideScale
+            spots.sideY = height - 42 * insideScale
+        }
+        return spots
+    }
+
+    private func portraitHeader(size: CGSize, radius: CGFloat, infoY: CGFloat) -> some View {
+        // 幅の狭い画面（画面表示の拡大）では、真ん中の数字に触れないように縮める
+        let labelScale = min(size.width / 375, 1)
+        return ZStack {
             VStack(spacing: 2) {
                 ExposureMeterView(offset: model.meterOffset, mode: model.meterMode,
                                   onModeTap: model.cycleMeterMode, dense: true)
@@ -118,12 +169,14 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
                 Spacer(minLength: 0)
             }
             exposureInfo
-                .frame(width: 130)
-                .position(x: size.width / 2, y: size.height - radius)
+                .frame(width: min(130, size.width * 0.36))
+                .position(x: size.width / 2, y: infoY)
             HStack {
                 valueLabel(.left)
+                    .scaleEffect(labelScale, anchor: .leading)
                 Spacer()
                 valueLabel(.right)
+                    .scaleEffect(labelScale, anchor: .trailing)
             }
             .padding(.horizontal, 14)
             .position(x: size.width / 2, y: size.height - radius - 13)

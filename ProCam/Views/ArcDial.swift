@@ -9,6 +9,8 @@ struct ArcDial: View {
     static let bandWidth: CGFloat = 50
     /// 帯の外側で、指を受ける幅
     static let touchMargin: CGFloat = 14
+    /// 帯の外側から数字の中心までの距離
+    private static let labelInset: CGFloat = 30
 
     let corner: Corner
     /// 帯の外側の半径
@@ -19,7 +21,7 @@ struct ArcDial: View {
     let range: ClosedRange<Double>
     /// 目盛り 1 本あたりの値
     let tickInterval: Double
-    /// 目盛り 1 本あたりの角度（度）
+    /// 目盛り 1 本あたりの角度（度）。円弧が小さいときは、これより広がる
     let degreesPerTick: Double
     /// 値を丸める単位（nil なら連続）
     var snap: Double? = nil
@@ -35,7 +37,10 @@ struct ArcDial: View {
     @GestureState private var isDragging = false
 
     private var side: CGFloat { radius + Self.touchMargin }
-    private var degreesPerUnit: Double { degreesPerTick / tickInterval }
+    /// 円弧が小さいときは、数字どうしが重ならないように目盛りの間を広げる（数字を置く半径で比べる）
+    private var degreesPerUnit: Double {
+        degreesPerTick * max(Double((126 - Self.labelInset) / (radius - Self.labelInset)), 1) / tickInterval
+    }
     /// いまの値を指す角度（真上が 0°、時計回り）
     private var pointerAngle: Double { corner == .left ? 45 : -45 }
 
@@ -125,7 +130,7 @@ struct ArcDial: View {
                                lineWidth: text == nil ? 1 : 1.5)
                 if let text {
                     var rotated = context
-                    let position = point(radius - 30, angle)
+                    let position = point(radius - Self.labelInset, angle)
                     rotated.translateBy(x: position.x, y: position.y)
                     rotated.rotate(by: .degrees(angle))
                     rotated.draw(
