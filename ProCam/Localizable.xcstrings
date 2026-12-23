@@ -289,6 +289,22 @@
         }
       }
     },
+    "タップで合わせる" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to focus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップで合わせる"
+          }
+        }
+      }
+    },
     "ティント" : {
       "localizations" : {
         "en" : {
@@ -369,6 +385,38 @@
         }
       }
     },
+    "ピントの位置を測っています。もう一度押してください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still measuring focus. Press again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピントの位置を測っています。もう一度押してください。"
+          }
+        }
+      }
+    },
+    "ピントの合わせ方" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focusing aid"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピントの合わせ方"
+          }
+        }
+      }
+    },
     "ピーキング" : {
       "localizations" : {
         "en" : {
@@ -429,6 +477,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "マゼンタに寄り"
+          }
+        }
+      }
+    },
+    "上下の像をつなぐ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split image"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下の像をつなぐ"
           }
         }
       }
@@ -509,6 +573,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "丸の所を白にしました（%1$@K・ティント %2$@）"
+          }
+        }
+      }
+    },
+    "二重像を重ねる" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double image (rangefinder)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二重像を重ねる"
           }
         }
       }
@@ -765,6 +845,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "合わせきれませんでした。白かグレーの物で試してください。"
+          }
+        }
+      }
+    },
+    "合わせたい所をタップ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap your subject"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合わせたい所をタップ"
+          }
+        }
+      }
+    },
+    "合わせたい所をタップし、上下の像がつながるまで回します" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap your subject, then turn the dials until the two halves line up"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合わせたい所をタップし、上下の像がつながるまで回します"
+          }
+        }
+      }
+    },
+    "合わせたい所をタップし、二重の像が重なるまで回します" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap your subject, then turn the dials until the double image becomes one"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合わせたい所をタップし、二重の像が重なるまで回します"
           }
         }
       }

@@ -153,6 +153,12 @@ struct ContentView: View {
             Toggle("水準器", isOn: $model.showLevel)
             Toggle("ヒストグラム", isOn: $model.showHistogram)
             Toggle("ピーキング", isOn: $model.showPeaking)
+            Picker("ピントの合わせ方", selection: $model.focusAid) {
+                ForEach(FocusAid.allCases) { aid in
+                    Text(aid.title).tag(aid)
+                }
+            }
+            .pickerStyle(.menu)
             Picker("測り方", selection: $model.meterMode) {
                 ForEach(MeterMode.allCases) { mode in
                     Text(mode.title).tag(mode)
@@ -220,7 +226,17 @@ struct ContentView: View {
                 LevelOverlay(angle: isLandscape ? level.angle - 90 : level.angle)
             }
             if let marker = model.focusMarker { FocusMarkerView(marker: marker) }
-            if let point = model.displayedColorPoint {
+            if model.showsFocusAid {
+                // ピントを合わせているあいだは、測光の点の代わりに、像のずれを見る枠を出す
+                GeometryReader { geometry in
+                    let size = geometry.size
+                    FocusAidView(aid: model.focusAid, width: FocusAidGeometry.width(in: size),
+                                 patchSize: FocusAidGeometry.patchSize(in: size),
+                                 lensPosition: model.currentLensPosition, target: model.focusTarget,
+                                 isMeasuring: model.isMeasuringFocus, feed: model.focusAidFeed)
+                        .position(x: model.focusAidPoint.x * size.width, y: model.focusAidPoint.y * size.height)
+                }
+            } else if let point = model.displayedColorPoint {
                 // 色を合わせているあいだは、測光の点の代わりに、色を比べる点を出す
                 GeometryReader { geometry in
                     ColorPointMarker()
@@ -242,6 +258,7 @@ struct ContentView: View {
         .aspectRatio(aspectRatio, contentMode: .fit)
         .clipped()
         .contentShape(Rectangle())
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { model.previewSizeChanged(to: $0) }
         .onTapGesture { location in
             model.tapPreview(at: location)
         }

@@ -41,11 +41,16 @@ enum ControlGroup: String, CaseIterable, Identifiable {
     }
 
     /// 組を選んだときに一度だけ出す説明
-    var hint: String? {
+    func hint(focusAid: FocusAid) -> String? {
         switch self {
         case .exposure: nil
         case .color: String(localized: "白かグレーの物をタップし、2 つの色がそろうまで回します")
-        case .focus: String(localized: "プレビューをタップすると、そこにピントを合わせます")
+        case .focus:
+            switch focusAid {
+            case .none: String(localized: "プレビューをタップすると、そこにピントを合わせます")
+            case .doubleImage: String(localized: "合わせたい所をタップし、二重の像が重なるまで回します")
+            case .split: String(localized: "合わせたい所をタップし、上下の像がつながるまで回します")
+            }
         }
     }
 }
@@ -229,7 +234,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
                 Button {
                     guard !selected else { return }
                     model.selectedControl = item.primaryControl
-                    if let hint = item.hint { model.showToast(hint) }
+                    if let hint = item.hint(focusAid: model.focusAid) { model.showToast(hint) }
                 } label: {
                     Text(isLandscape ? item.shortTitle : item.title)
                         .font(.system(size: 13, weight: .semibold))

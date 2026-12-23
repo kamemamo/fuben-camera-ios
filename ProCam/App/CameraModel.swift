@@ -60,6 +60,14 @@ final class CameraModel: ObservableObject {
         didSet { defaults.set(showPeaking, forKey: "showPeaking"); updateAnalysis() }
     }
 
+    /// ピントの合わせ方（タップで合わせるか、像のずれを見て自分で合わせるか）
+    @Published var focusAid: FocusAid {
+        didSet {
+            defaults.set(focusAid.rawValue, forKey: "focusAid")
+            resetFocusAid()
+        }
+    }
+
     /// 画像処理を最小にする（HDR 合成などをしない）
     @Published var minimalProcessing: Bool {
         didSet {
@@ -80,9 +88,19 @@ final class CameraModel: ObservableObject {
     // マニュアル（このアプリは常にマニュアル。ISO・SS などは触るまで自動）
     @Published var selectedControl: ManualControl? {
         didSet {
-            if (oldValue?.isColor ?? false) != (selectedControl?.isColor ?? false) { updateAnalysis() }
+            if oldValue != selectedControl { updateAnalysis() }
         }
     }
+    /// 像のずれを見て合わせる所（左上 (0,0)〜右下 (1,1)）。最初は中央
+    @Published private(set) var focusAidPoint = CGPoint(x: 0.5, y: 0.5)
+    /// focusAidPoint にピントが合うレンズの位置。まだ測っていなければ nil
+    @Published private(set) var focusTarget: Float?
+    @Published private(set) var isMeasuringFocus = false
+    /// 枠の中に出す映像
+    let focusAidFeed = FocusAidFeed()
+    private var previewSize = CGSize.zero
+    /// 測るたびに増やす。古い結果を捨てるため
+    private var focusMeasurement = 0
     /// グレーと比べる所（左上 (0,0)〜右下 (1,1)）。最初は中央
     @Published private(set) var colorPoint = CGPoint(x: 0.5, y: 0.5)
     /// グレーと比べる所の色（WB かティントを選んでいるときだけ測る）
@@ -123,6 +141,7 @@ final class CameraModel: ObservableObject {
         showLevel = defaults.object(forKey: "showLevel") as? Bool ?? true
         showHistogram = defaults.object(forKey: "showHistogram") as? Bool ?? false
         showPeaking = defaults.object(forKey: "showPeaking") as? Bool ?? false
+        focusAid = FocusAid(rawValue: defaults.string(forKey: "focusAid") ?? "") ?? .none
         meterMode = MeterMode(rawValue: defaults.string(forKey: "meterMode") ?? "") ?? .centerWeighted
         minimalProcessing = defaults.object(forKey: "minimalProcessing") as? Bool ?? true
         service.setMinimalProcessing(minimalProcessing)
@@ -162,6 +181,12 @@ final class CameraModel: ObservableObject {
         }
         service.onAnalysis = { [weak self] analysis in
             Task { @MainActor in self?.apply(analysis) }
+        }
+        service.onFocusPatch = { [weak self] image in
+            Task { @MainActor in
+                guard let self, self.focusTarget != nil else { return }
+                self.focusAidFeed.image = image
+            }
         }
         service.onSwitchSnapshot = { [weak self] image in
             Task { @MainActor in self?.showSwitchSnapshot(image) }
@@ -208,6 +233,8 @@ final class CameraModel: ObservableObject {
         if fixed != manual { updateManual(fixed) }
         // まだ決めていない値は、カメラが明るさなどを測り終えてから固定する
         lockNotBefore = Date().addingTimeInterval(0.8)
+        // レンズが変わると、測った位置は使えない
+        resetFocusAid()
 
         setUpRotation()
     }
@@ -225,6 +252,11 @@ final class CameraModel: ObservableObject {
     /// 画面に出す、グレーと比べる点。WB かティントを選んでいるときだけ出す
     var displayedColorPoint: CGPoint? {
         selectedControl?.isColor == true && capabilities.supportsManualWhiteBalance ? colorPoint : nil
+    }
+
+    /// 像のずれを見て合わせる枠を出すか。ピントを選んでいるときだけ出す
+    var showsFocusAid: Bool {
+        focusAid != .none && selectedControl == .focus && capabilities.supportsManualFocus
     }
 
     /// 映像の値を画面に出すときの色空間
@@ -254,9 +286,15 @@ final class CameraModel: ObservableObject {
     private func updateAnalysis() {
         let histogramOn = showHistogram
         let peakingOn = showPeaking
+        var focusPatch: FrameAnalyzer.FocusPatch?
+        if showsFocusAid, focusTarget != nil, previewSize.width > 0, previewSize.height > 0 {
+            focusPatch = .init(rect: FocusAidGeometry.patchRect(at: focusAidPoint, in: previewSize),
+                               pixelWidth: FocusAidGeometry.patchSize(in: previewSize).width * 3)
+        }
         service.setAnalysisOptions(histogram: histogramOn, peaking: peakingOn,
                                    meterMode: meterMode, meterPoint: displayedMeterPoint,
-                                   colorPoint: displayedColorPoint)
+                                   colorPoint: displayedColorPoint, focusPatch: focusPatch)
+        if focusPatch == nil { focusAidFeed.image = nil }
         if displayedColorPoint == nil { colorSample = nil }
         if !histogramOn { histogram = nil }
         if !peakingOn { peakingImage = nil }
@@ -285,6 +323,11 @@ final class CameraModel: ObservableObject {
 
     func capture() {
         guard authState == .authorized else { return }
+        guard !isMeasuringFocus else {
+            // 測るあいだはレンズが動いているので、決めたピントで撮れない
+            showToast(String(localized: "ピントの位置を測っています。もう一度押してください。"))
+            return
+        }
         if captureFormat.needsRAW && !capabilities.supportsAnyRAW {
             showToast(String(localized: "このカメラでは RAW を使えないため HEIF で保存します"))
         }
@@ -362,12 +405,57 @@ final class CameraModel: ObservableObject {
             setMeterPoint(at: point)
             return
         }
+        if focusAid != .none {
+            measureFocusTarget(at: point)
+            return
+        }
         guard let layer = previewLayer, capabilities.supportsManualFocus else { return }
         let devicePoint = layer.captureDevicePointConverted(fromLayerPoint: point)
         service.focusOnce(at: devicePoint) { [weak self] position in
             Task { @MainActor in self?.setLensPosition(position) }
         }
         focusMarker = FocusMarker(point: point)
+    }
+
+    /// タップした所にピントが合う位置を測り、そこからのずれを像で出す（レンズは元の位置に戻す）
+    private func measureFocusTarget(at point: CGPoint) {
+        guard let layer = previewLayer, capabilities.supportsManualFocus, layer.bounds.width > 0 else { return }
+        let size = layer.bounds.size
+        focusAidPoint = FocusAidGeometry.clampedPoint(point, in: size)
+        focusTarget = nil
+        isMeasuringFocus = true
+        updateAnalysis()
+        if manual.lensPosition == nil { setLensPosition(readout.lensPosition) }
+
+        focusMeasurement += 1
+        let measurement = focusMeasurement
+        let center = CGPoint(x: focusAidPoint.x * size.width, y: focusAidPoint.y * size.height)
+        service.measureFocus(at: layer.captureDevicePointConverted(fromLayerPoint: center)) { [weak self] position in
+            Task { @MainActor in
+                guard let self, measurement == self.focusMeasurement else { return }
+                self.isMeasuringFocus = false
+                self.focusTarget = position
+                self.updateAnalysis()
+            }
+        }
+    }
+
+    /// 測った位置を捨てて、枠を中央に戻す
+    private func resetFocusAid() {
+        focusMeasurement += 1
+        isMeasuringFocus = false
+        focusTarget = nil
+        focusAidPoint = CGPoint(x: 0.5, y: 0.5)
+        updateAnalysis()
+    }
+
+    /// プレビューの大きさが変わったとき（起動したときと、向きを変えたとき）
+    func previewSizeChanged(to size: CGSize) {
+        let turned = (previewSize.width > previewSize.height) != (size.width > size.height)
+        let isFirst = previewSize == .zero
+        previewSize = size
+        // 向きを変えると写っている所も変わるので、測り直してもらう
+        if turned, !isFirst { resetFocusAid() } else { updateAnalysis() }
     }
 
     /// タップした所の明るさを測る（ピントは動かさない）

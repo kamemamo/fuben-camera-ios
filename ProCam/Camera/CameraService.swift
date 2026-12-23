@@ -15,6 +15,11 @@ final class CameraService: NSObject, @unchecked Sendable {
         get { analyzer.onResult }
         set { analyzer.onResult = newValue }
     }
+    /// ピントを合わせる枠に出す映像
+    var onFocusPatch: (@Sendable (CGImage?) -> Void)? {
+        get { analyzer.onFocusPatch }
+        set { analyzer.onFocusPatch = newValue }
+    }
     /// レンズを切り替える直前の映像（nil は「新しいレンズの映像がそろったので消してよい」）
     var onSwitchSnapshot: (@Sendable (CGImage?) -> Void)?
     /// カメラを使えなかったとき
@@ -96,9 +101,9 @@ final class CameraService: NSObject, @unchecked Sendable {
     }
 
     func setAnalysisOptions(histogram: Bool, peaking: Bool, meterMode: MeterMode, meterPoint: CGPoint?,
-                            colorPoint: CGPoint?) {
+                            colorPoint: CGPoint?, focusPatch: FrameAnalyzer.FocusPatch?) {
         analyzer.options = .init(histogram: histogram, peaking: peaking, meterMode: meterMode, meterPoint: meterPoint,
-                                 colorPoint: colorPoint)
+                                 colorPoint: colorPoint, focusPatch: focusPatch)
     }
 
     // MARK: - セッションの組み立て
@@ -134,6 +139,7 @@ final class CameraService: NSObject, @unchecked Sendable {
     /// 物理カメラを 1 つ選んでつなぎ替える
     private func switchTo(device: AVCaptureDevice) {
         focusGeneration += 1  // 合わせている途中のピントは捨てる
+        isMeasuringFocus = false
         session.beginConfiguration()
         let old = deviceInput
         if let old { session.removeInput(old) }
@@ -292,7 +298,8 @@ final class CameraService: NSObject, @unchecked Sendable {
             manual = new
             if old.iso != new.iso || old.shutter != new.shutter { applyExposure() }
             if old.temperature != new.temperature || old.tint != new.tint { applyWhiteBalance() }
-            if old.lensPosition != new.lensPosition { applyFocus() }
+            // 正解の位置を測っているあいだは動かさず、測り終えてからまとめて動かす
+            if old.lensPosition != new.lensPosition, !isMeasuringFocus { applyFocus() }
         }
     }
 
@@ -407,12 +414,40 @@ final class CameraService: NSObject, @unchecked Sendable {
             guard let device = deviceInput?.device,
                   device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.autoFocus) else { return }
             focusGeneration += 1
+            isMeasuringFocus = false
             let generation = focusGeneration
             withLockedDevice { device in
                 device.focusPointOfInterest = devicePoint
                 device.focusMode = .autoFocus
             }
             waitForFocus(generation: generation, started: .now(), completion: completion)
+        }
+    }
+
+    /// 正解の位置を測っている途中か（sessionQueue の上で使う）
+    private var isMeasuringFocus = false
+
+    /// タップした所にピントが合う位置だけを測り、レンズは手動で決めた位置に戻す。
+    /// 像のずれを出すため（合わせるのは自分でする）。測れないカメラでは nil を返す
+    func measureFocus(at devicePoint: CGPoint, completion: @escaping @Sendable (Float?) -> Void) {
+        sessionQueue.async { [self] in
+            guard let device = deviceInput?.device,
+                  device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.autoFocus) else {
+                completion(nil)
+                return
+            }
+            focusGeneration += 1
+            isMeasuringFocus = true
+            let generation = focusGeneration
+            withLockedDevice { device in
+                device.focusPointOfInterest = devicePoint
+                device.focusMode = .autoFocus
+            }
+            waitForFocus(generation: generation, started: .now()) { [self] position in
+                isMeasuringFocus = false
+                applyFocus()
+                completion(position)
+            }
         }
     }
 

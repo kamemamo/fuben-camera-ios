@@ -30,6 +30,7 @@ Focusing by hand in landscape. The line in the middle is the level. It turns yel
 - **Tint**: from -150 (green) to +150 (magenta).
 - **Compare with gray**: choose Color and tap something white or gray. The captured color appears next to a gray of the same brightness. Turn the dials until you can no longer see the border between them. Two bars show how far the color leans toward blue or yellow, and green or magenta. Tap Match to set the color temperature and tint at once.
 - **Focus**: coarse on the left dial, fine on the right dial. Choose Focus and tap the preview to focus once on that spot and lock it there.
+- **Focusing aids**: under Focusing aid in the settings, choose a double image like a rangefinder, or a split image like an old SLR. Tap your subject, and the camera measures that spot once to show how far off you are. Then turn the dials until the images line up. Tap again if you or the subject moves.
 
 ### Controls and display
 - **Two arc-shaped dials**: turn the arcs in the bottom corners with your thumbs. Switch between Exposure (shutter speed on the left, ISO on the right), Color (tint on the left, color temperature on the right) and Focus.

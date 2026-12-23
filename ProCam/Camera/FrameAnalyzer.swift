@@ -12,6 +12,20 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         var meterPoint: CGPoint?
         /// グレーと比べる色を読む点。nil なら読まない
         var colorPoint: CGPoint?
+        /// ピントを合わせる枠に出す映像。nil なら切り出さない
+        var focusPatch: FocusPatch?
+    }
+
+    /// 切り出す範囲（左上 (0,0)〜右下 (1,1)。はみ出してもよい）と、画像の幅（ピクセル）
+    struct FocusPatch: Equatable {
+        var rect: CGRect
+        var pixelWidth: CGFloat
+    }
+
+    /// ピントを合わせる枠に出す映像（フレームごと）
+    var onFocusPatch: (@Sendable (CGImage?) -> Void)? {
+        get { lock.withLock { _onFocusPatch } }
+        set { lock.withLock { _onFocusPatch = newValue } }
     }
 
     var onResult: (@Sendable (FrameAnalysis) -> Void)? {
@@ -27,6 +41,7 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let lock = NSLock()
     private var _options = Options()
     private var _onResult: (@Sendable (FrameAnalysis) -> Void)?
+    private var _onFocusPatch: (@Sendable (CGImage?) -> Void)?
     private var lastTime: CFTimeInterval = 0
     private var _sampleRequest: SampleRequest?
     private var _snapshotRequest: (@Sendable (CGImage?) -> Void)?
@@ -102,6 +117,10 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
 
         let options = self.options
+        // 像のずれを見て合わせるので、なめらかに動くように、下の解析より多く作る
+        if let patch = options.focusPatch, let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
+            onFocusPatch?(focusPatch(patch, of: pixelBuffer))
+        }
         let now = CACurrentMediaTime()
         guard now - lastTime >= 1 / Self.rate else { return }
         lastTime = now
@@ -124,6 +143,24 @@ final class FrameAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let scale = min(1, 720 / full.extent.width)
         let image = full.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         return context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: deviceRGB)
+    }
+
+    private func focusPatch(_ patch: FocusPatch, of pixelBuffer: CVPixelBuffer) -> CGImage? {
+        let full = CIImage(cvPixelBuffer: pixelBuffer)
+        let extent = full.extent
+        // CIImage は左下が原点なので、上下を入れ替える
+        let rect = CGRect(x: patch.rect.minX * extent.width, y: (1 - patch.rect.maxY) * extent.height,
+                          width: patch.rect.width * extent.width, height: patch.rect.height * extent.height)
+        let scale = min(1, patch.pixelWidth / rect.width)
+        // プレビューの外にはみ出した所は、端の色で埋める
+        let image = full.clampedToExtent().cropped(to: rect)
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let output = CGRect(x: rect.minX * scale, y: rect.minY * scale,
+                            width: (rect.width * scale).rounded(), height: (rect.height * scale).rounded())
+        let result = context.createCGImage(image, from: output, format: .RGBA8, colorSpace: deviceRGB)
+        // まわりのプレビューと同じ色に見えるように、映像の色空間を付ける
+        guard let space = CVImageBufferGetColorSpace(pixelBuffer)?.takeUnretainedValue() else { return result }
+        return result?.copy(colorSpace: space) ?? result
     }
 
     /// point のまわり（短い辺の 3% 四方）の色の平均と最大
