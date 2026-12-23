@@ -47,13 +47,21 @@ CONTROLS AND DISPLAY
 • Switch between the lenses on your iPhone (ultra wide, wide, telephoto)
 
 SAVING
-• HEIF, RAW or RAW+HEIF
+• HEIF, RAW or RAW+HEIF (saved as two photos, HEIF and RAW)
+• View your photos in the app and share them
 • Minimal processing: no Smart HDR or other multi-frame merging. RAW is saved as standard, unmerged RAW
 • ProRAW on supported models
 
 This app does not record video. It is free, has no ads, and collects no data.
 
 ## このバージョンの新機能（4000）
+
+### 1.3.1（ビルド 7）
+
+• Fixed a bug that prevented RAW+HEIF photos from being saved. They are now saved as two photos, one HEIF and one RAW
+• New Share button for the photo you just took. RAW+HEIF shares both files
+• New All Photos button to view your earlier photos in the app
+• When a double image or split image lines up, the frame turns green and your iPhone taps once
 
 ### 1.3（ビルド 6）
 

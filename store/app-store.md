@@ -54,13 +54,21 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 ・レンズの切り替え（超広角・広角・望遠など）
 
 ■ 保存
-・HEIF、RAW、RAW+HEIF
+・HEIF、RAW、RAW+HEIF（HEIF と RAW の 2 枚で保存）
+・撮った写真をアプリの中で見て、そのまま共有
 ・「処理を最小にする」設定（Smart HDR などの合成をしない）。RAW は合成のない通常の RAW で保存
 ・ProRAW にも対応（対応機種のみ）
 
 ビデオはありません。
 
 ## このバージョンの新機能（4000）
+
+### 1.3.1（ビルド 7）
+
+・RAW+HEIF で撮った写真を保存できなかったのを直しました。HEIF と RAW を、2 枚の写真として保存します
+・撮った写真を、アプリから「共有」で送れるようにしました。RAW+HEIF は 2 つまとめて渡します
+・「一覧」で、前に撮った写真もアプリの中で見られるようにしました
+・二重像か上下の像でピントを合わせるとき、合うと枠が緑になり、1 回震えて知らせます
 
 ### 1.3（ビルド 6）
 
@@ -113,13 +121,13 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 からも、このメモの欄に入れておく。
 
 ```
-This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3 (build 6).
+This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3.1 (build 7).
 
 1. SCREEN RECORDING
-A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then, version 1.1 changed the layout of the controls: two arc-shaped dials at the bottom corners replaced the single straight dial, and support for the Camera Control and volume buttons was removed. Version 1.2 adds an in-app viewer for the last photo taken, and moves the exposure meter above the Exposure / Color / Focus buttons. Version 1.3 adds an English user interface and two optional focusing aids, and fixes overlapping controls on small screens (iPhone SE and Display Zoom). Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
+A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then: 1.1 replaced the single straight dial with two arc-shaped dials at the bottom corners and removed support for the Camera Control and volume buttons. 1.2 added an in-app viewer and moved the exposure meter above the Exposure / Color / Focus buttons. 1.3 added an English user interface and two optional focusing aids. 1.3.1 fixes a bug that prevented RAW+HEIF photos from being saved, adds All Photos and Share buttons to the viewer, and signals when a focusing aid is aligned. Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
 
 2. PURPOSE AND AUDIENCE
-This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, in the same way as M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
+This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, like M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
 
 3. HOW TO USE
 The interface is in Japanese when the device language is Japanese, and in English for all other languages. The Japanese labels are in parentheses.
@@ -130,9 +138,9 @@ No login, setup or sample files are needed. Please use a physical iPhone, becaus
 - With Exposure selected, tap the preview to measure the brightness of that spot.
 - With Color selected, tap a white or gray object to compare its color with a neutral gray. "Match" (合わせる) sets white balance and tint once.
 - With Focus selected, tap the preview to focus once on that spot and lock the focus.
-- Optional: slider icon > Focusing aid (ピントの合わせ方) > Double image or Split image. Tap your subject: the camera measures that spot once and puts the lens back. Turn the dials until the images line up.
+- Optional: slider icon > Focusing aid (ピントの合わせ方) > Double image or Split image. Tap your subject: the camera measures that spot once. Turn the dials until the images line up. The frame turns green and the phone gives one haptic tap.
 - Press the round shutter button. The photo is saved to the Photos library, after the user allows adding photos.
-- Tap the small thumbnail at the bottom left to view the last photo in the app. Pinch or double-tap to zoom. The app only shows its own last photo and does not read the Photos library.
+- Tap the small thumbnail at the bottom left to view the last photo in the app. Pinch or double-tap to zoom. "All Photos" (一覧) opens the system photo picker (PhotosPicker), and the app receives only the photo the user chooses. "Share" (共有) opens the system share sheet. The app does not request read access to the Photos library.
 - The slider icon at the top opens display options: grid, level, histogram, peaking, metering mode and image processing.
 
 4. EXTERNAL SERVICES
