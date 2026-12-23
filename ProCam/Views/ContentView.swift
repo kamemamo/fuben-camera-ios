@@ -233,7 +233,8 @@ struct ContentView: View {
                     FocusAidView(aid: model.focusAid, width: FocusAidGeometry.width(in: size),
                                  patchSize: FocusAidGeometry.patchSize(in: size),
                                  lensPosition: model.currentLensPosition, target: model.focusTarget,
-                                 isMeasuring: model.isMeasuringFocus, feed: model.focusAidFeed)
+                                 isMeasuring: model.isMeasuringFocus, isAligned: model.isFocusAligned,
+                                 feed: model.focusAidFeed)
                         .position(x: model.focusAidPoint.x * size.width, y: model.focusAidPoint.y * size.height)
                 }
             } else if let point = model.displayedColorPoint {

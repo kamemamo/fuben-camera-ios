@@ -59,6 +59,11 @@ enum FocusAidGeometry {
         let ratio = CGFloat(lensPosition - target) * sensitivity
         return width * maxShift * tanh(ratio / maxShift)
     }
+
+    /// 像がそろったとみなすか（0.005 は右のダイヤルの 1 目盛り）。境目で何度も切り替わらないよう、いったん合ったら少し広い範囲まで合ったままにする
+    static func isAligned(lensPosition: Float, target: Float, wasAligned: Bool) -> Bool {
+        abs(lensPosition - target) <= (wasAligned ? 0.008 : 0.005)
+    }
 }
 
 /// 枠の中に出す、プレビューから切り出した映像。
@@ -77,6 +82,7 @@ struct FocusAidView: View {
     /// 測った正解の位置（まだタップしていなければ nil）
     let target: Float?
     let isMeasuring: Bool
+    let isAligned: Bool
     @ObservedObject var feed: FocusAidFeed
 
     var body: some View {
@@ -108,6 +114,8 @@ struct FocusAidView: View {
         .frame(width: width, height: width)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        // 合った瞬間に 1 回だけ震える
+        .sensoryFeedback(.impact(weight: .medium), trigger: isAligned) { _, aligned in aligned }
     }
 
     /// 同じ像をもう 1 枚、ずらして半分の濃さで重ねる
@@ -153,7 +161,8 @@ struct FocusAidView: View {
 
     private func outline(dashed: Bool) -> some View {
         frameShape
-            .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: dashed ? [5, 4] : []))
+            .stroke(isAligned ? Color.green : .white.opacity(0.85),
+                    style: StrokeStyle(lineWidth: isAligned ? 2.5 : 1, dash: dashed ? [5, 4] : []))
             .shadow(color: .black.opacity(0.6), radius: 1)
     }
 }

@@ -94,7 +94,11 @@ final class CameraModel: ObservableObject {
     /// 像のずれを見て合わせる所（左上 (0,0)〜右下 (1,1)）。最初は中央
     @Published private(set) var focusAidPoint = CGPoint(x: 0.5, y: 0.5)
     /// focusAidPoint にピントが合うレンズの位置。まだ測っていなければ nil
-    @Published private(set) var focusTarget: Float?
+    @Published private(set) var focusTarget: Float? {
+        didSet { updateFocusAligned() }
+    }
+    /// レンズが focusTarget に合っているか
+    @Published private(set) var isFocusAligned = false
     @Published private(set) var isMeasuringFocus = false
     /// 枠の中に出す映像
     let focusAidFeed = FocusAidFeed()
@@ -440,6 +444,13 @@ final class CameraModel: ObservableObject {
         }
     }
 
+    private func updateFocusAligned() {
+        let aligned = focusTarget.map {
+            FocusAidGeometry.isAligned(lensPosition: currentLensPosition, target: $0, wasAligned: isFocusAligned)
+        } ?? false
+        if aligned != isFocusAligned { isFocusAligned = aligned }
+    }
+
     /// 測った位置を捨てて、枠を中央に戻す
     private func resetFocusAid() {
         focusMeasurement += 1
@@ -555,6 +566,7 @@ final class CameraModel: ObservableObject {
 
     private func updateManual(_ new: ManualSettings) {
         manual = new
+        updateFocusAligned()
         service.setManual(new)
     }
 
