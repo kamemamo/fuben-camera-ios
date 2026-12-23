@@ -17,9 +17,9 @@ struct GrayComparisonView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 51)
             } else {
-                CastBar(value: sample?.warmth, low: ("青", .blue), high: ("黄", .yellow))
-                CastBar(value: sample?.magenta, low: ("緑", .green),
-                        high: ("マゼンタ", Color(red: 1, green: 0.35, blue: 1)))
+                CastBar(value: sample?.warmth, low: (String(localized: "青"), .blue), high: (String(localized: "黄"), .yellow))
+                CastBar(value: sample?.magenta, low: (String(localized: "緑"), .green),
+                        high: (String(localized: "マゼンタ"), Color(red: 1, green: 0.35, blue: 1)))
             }
             Button(action: onMatch) {
                 Text("合わせる")
@@ -80,19 +80,20 @@ struct GrayComparisonView: View {
     /// 比べられないときの理由
     private var message: String? {
         guard let sample else { return nil }
-        if sample.isTooBright { return "明るすぎて\n比べられません" }
-        if sample.isTooDark { return "暗すぎて\n比べられません" }
+        if sample.isTooBright { return String(localized: "明るすぎて\n比べられません") }
+        if sample.isTooDark { return String(localized: "暗すぎて\n比べられません") }
         return nil
     }
 
     private var accessibilityText: String {
-        guard let sample, isUsable else { return "写った色とグレーの比較" }
+        guard let sample, isUsable else { return String(localized: "写った色とグレーの比較") }
         var parts: [String] = []
-        if abs(sample.warmth) >= ColorSample.tolerance { parts.append(sample.warmth > 0 ? "黄に寄り" : "青に寄り") }
+        if abs(sample.warmth) >= ColorSample.tolerance { parts.append(sample.warmth > 0 ? String(localized: "黄に寄り") : String(localized: "青に寄り")) }
         if abs(sample.magenta) >= ColorSample.tolerance {
-            parts.append(sample.magenta > 0 ? "マゼンタに寄り" : "緑に寄り")
+            parts.append(sample.magenta > 0 ? String(localized: "マゼンタに寄り") : String(localized: "緑に寄り"))
         }
-        return "写った色はグレーと比べて " + (parts.isEmpty ? "偏りなし" : parts.joined(separator: "、"))
+        let cast = parts.isEmpty ? String(localized: "偏りなし") : parts.formatted(.list(type: .and, width: .narrow))
+        return String(localized: "写った色はグレーと比べて \(cast)")
     }
 }
 

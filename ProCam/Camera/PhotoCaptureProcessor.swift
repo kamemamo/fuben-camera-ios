@@ -28,7 +28,7 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         if let error {
-            errorMessage = "撮影に失敗しました：\(error.localizedDescription)"
+            errorMessage = String(localized: "撮影に失敗しました：\(error.localizedDescription)")
             return
         }
         if photo.isRawPhoto {
@@ -47,7 +47,7 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
                      didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
                      error: Error?) {
         if let error, errorMessage == nil {
-            errorMessage = "撮影に失敗しました：\(error.localizedDescription)"
+            errorMessage = String(localized: "撮影に失敗しました：\(error.localizedDescription)")
         }
         guard errorMessage == nil, rawData != nil || processedData != nil else {
             finish()
@@ -59,7 +59,7 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
     private func save() {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [self] status in
             guard status == .authorized || status == .limited else {
-                errorMessage = "写真の保存が許可されていません。設定アプリで「写真」へのアクセスを許可してください。"
+                errorMessage = String(localized: "写真の保存が許可されていません。設定アプリで「写真」へのアクセスを許可してください。")
                 finish()
                 return
             }
@@ -78,7 +78,8 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
                 }
             }, completionHandler: { [self] success, error in
                 if !success {
-                    errorMessage = "写真の保存に失敗しました：\(error?.localizedDescription ?? "不明なエラー")"
+                    let reason = error?.localizedDescription ?? String(localized: "不明なエラー")
+                    errorMessage = String(localized: "写真の保存に失敗しました：\(reason)")
                 }
                 finish()
             })

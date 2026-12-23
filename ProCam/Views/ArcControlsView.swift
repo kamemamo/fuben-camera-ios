@@ -8,9 +8,17 @@ enum ControlGroup: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .exposure: "露出"
-        case .color: "色"
-        case .focus: "ピント"
+        case .exposure: String(localized: "露出")
+        case .color: String(localized: "色")
+        case .focus: String(localized: "ピント")
+        }
+    }
+
+    /// 横画面の細い列に出す名前（英語の「Exposure」が収まらないので短くする）
+    var shortTitle: String {
+        switch self {
+        case .exposure: String(localized: "露出（短い表示）", defaultValue: "露出")
+        case .color, .focus: title
         }
     }
 
@@ -36,8 +44,8 @@ enum ControlGroup: String, CaseIterable, Identifiable {
     var hint: String? {
         switch self {
         case .exposure: nil
-        case .color: "白かグレーの物をタップし、2 つの色がそろうまで回します"
-        case .focus: "プレビューをタップすると、そこにピントを合わせます"
+        case .color: String(localized: "白かグレーの物をタップし、2 つの色がそろうまで回します")
+        case .focus: String(localized: "プレビューをタップすると、そこにピントを合わせます")
         }
     }
 }
@@ -170,7 +178,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
                     model.selectedControl = item.primaryControl
                     if let hint = item.hint { model.showToast(hint) }
                 } label: {
-                    Text(item.title)
+                    Text(isLandscape ? item.shortTitle : item.title)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(selected ? .yellow : .white.opacity(0.75))
                         .lineLimit(1)
@@ -180,6 +188,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -188,10 +197,10 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     /// F 値と露出値（EV）。F 値・SS・ISO の関係を数字で確かめるため
     private var exposureInfo: some View {
         VStack(spacing: 1) {
-            infoLine("F値（固定）", model.capabilities.aperture > 0
+            infoLine(String(localized: "F値（固定）"), model.capabilities.aperture > 0
                 ? String(format: "f/%.2g", model.capabilities.aperture) : "--")
-            infoLine("設定 EV", model.settingsEV.map { String(format: "%.1f", $0) } ?? "--")
-            infoLine("被写体 EV", model.sceneEV.map { String(format: "%.1f", $0) } ?? "--")
+            infoLine(String(localized: "設定 EV"), model.settingsEV.map { String(format: "%.1f", $0) } ?? "--")
+            infoLine(String(localized: "被写体 EV"), model.sceneEV.map { String(format: "%.1f", $0) } ?? "--")
         }
         .accessibilityElement(children: .combine)
     }
@@ -242,7 +251,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     /// 輪のそばに出す、項目名といまの値
     private func valueLabel(_ corner: ArcDial.Corner) -> some View {
         let control = control(at: corner)
-        let title = control == .focus ? (corner == .left ? "大まかに" : "細かく") : control.title
+        let title = control == .focus ? (corner == .left ? String(localized: "大まかに") : String(localized: "細かく")) : control.title
         return HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
@@ -304,7 +313,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     private func tintDial(_ corner: ArcDial.Corner, radius: CGFloat) -> ArcDial {
         let limits = CameraModel.tintRange
         return ArcDial(
-            corner: corner, radius: radius, title: "ティント", valueText: model.valueText(for: .tint),
+            corner: corner, radius: radius, title: String(localized: "ティント"), valueText: model.valueText(for: .tint),
             value: Binding(get: { Double(model.manual.tint) },
                            set: { model.setTint(Float($0)) }),
             range: Double(limits.lowerBound)...Double(limits.upperBound),
@@ -318,15 +327,15 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     private func focusDial(_ corner: ArcDial.Corner, radius: CGFloat) -> ArcDial {
         let isCoarse = corner == .left
         return ArcDial(
-            corner: corner, radius: radius, title: isCoarse ? "ピント 大まかに" : "ピント 細かく",
+            corner: corner, radius: radius, title: isCoarse ? String(localized: "ピント 大まかに") : String(localized: "ピント 細かく"),
             valueText: model.valueText(for: .focus),
             value: Binding(get: { Double(model.currentLensPosition) },
                            set: { model.setLensPosition(Float($0)) }),
             range: 0...1, tickInterval: isCoarse ? 0.02 : 0.005, degreesPerTick: isCoarse ? 3.6 : 4.5,
             label: { i, v in
                 guard i % (isCoarse ? 5 : 4) == 0 else { return nil }
-                if v < 0.001 { return "近い" }
-                if v > 0.999 { return "遠い" }
+                if v < 0.001 { return String(localized: "近い") }
+                if v > 0.999 { return String(localized: "遠い") }
                 return String(format: isCoarse ? "%.1f" : "%.2f", v)
             }
         )

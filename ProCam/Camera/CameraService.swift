@@ -125,7 +125,7 @@ final class CameraService: NSObject, @unchecked Sendable {
             ?? options.first?.device
             ?? AVCaptureDevice.default(for: .video)
         guard let initial else {
-            onFailure?("使えるカメラが見つかりませんでした。")
+            onFailure?(String(localized: "使えるカメラが見つかりませんでした。"))
             return
         }
         switchTo(device: initial)
@@ -147,7 +147,7 @@ final class CameraService: NSObject, @unchecked Sendable {
             }
         } catch {
             if let old { session.addInput(old) }
-            onFailure?("カメラを開けませんでした：\(error.localizedDescription)")
+            onFailure?(String(localized: "カメラを開けませんでした：\(error.localizedDescription)"))
         }
 
         // 映像が流れ始める前に手動の値を入れておく（自動の明るさで始まって、ずれて見えないように）
@@ -522,11 +522,11 @@ final class CameraService: NSObject, @unchecked Sendable {
             let wantsProRAW = preferProRAW && !minimalProcessing
             rawType = wantsProRAW ? (proRAW ?? bayer) : (bayer ?? proRAW)
             if rawType == nil {
-                note = "このカメラでは RAW を使えないため HEIF で保存しました"
+                note = String(localized: "このカメラでは RAW を使えないため HEIF で保存しました")
             } else if wantsProRAW, proRAW == nil {
-                note = "このカメラは ProRAW 非対応のため、通常の RAW で保存しました"
+                note = String(localized: "このカメラは ProRAW 非対応のため、通常の RAW で保存しました")
             } else if !wantsProRAW, bayer == nil {
-                note = "このカメラは通常の RAW 非対応のため、ProRAW で保存しました"
+                note = String(localized: "このカメラは通常の RAW 非対応のため、ProRAW で保存しました")
             }
         }
 

@@ -30,8 +30,8 @@ struct ExposureMeterView: View {
     }
 
     private var stateText: String {
-        if isCorrect { return "適正" }
-        return value > 0 ? "明るい" : "暗い"
+        if isCorrect { return String(localized: "適正") }
+        return value > 0 ? String(localized: "明るい") : String(localized: "暗い")
     }
 
     var body: some View {
@@ -111,7 +111,7 @@ struct ExposureMeterView: View {
 
     private var modeButton: some View {
         Button(action: onModeTap) {
-            Text(mode.title)
+            Text(mode.shortTitle)
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 7)

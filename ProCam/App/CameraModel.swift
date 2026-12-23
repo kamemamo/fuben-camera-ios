@@ -13,8 +13,8 @@ enum ManualControl: String, CaseIterable, Identifiable {
         case .iso: "ISO"
         case .shutter: "SS"
         case .whiteBalance: "WB"
-        case .tint: "ティント"
-        case .focus: "ピント"
+        case .tint: String(localized: "ティント")
+        case .focus: String(localized: "ピント")
         }
     }
 
@@ -286,7 +286,7 @@ final class CameraModel: ObservableObject {
     func capture() {
         guard authState == .authorized else { return }
         if captureFormat.needsRAW && !capabilities.supportsAnyRAW {
-            showToast("このカメラでは RAW を使えないため HEIF で保存します")
+            showToast(String(localized: "このカメラでは RAW を使えないため HEIF で保存します"))
         }
         let angle = rotationCoordinator?.videoRotationAngleForHorizonLevelCapture ?? 90
         capturesInFlight += 1
@@ -412,11 +412,13 @@ final class CameraModel: ObservableObject {
             switch result {
             case let .success(temperature, tint, cast):
                 if cast < ColorSample.tolerance * 0.6 || (step == Self.whiteMatchSteps && cast < ColorSample.tolerance) {
-                    showToast("丸の所を白にしました（\(Int(currentTemperature))K・ティント \(Self.tintText(manual.tint))）")
+                    // 数字は文字にして渡す（そのまま渡すと「5,500」のように区切りが付く）
+                    let kelvin = String(Int(currentTemperature))
+                    showToast(String(localized: "丸の所を白にしました（\(kelvin)K・ティント \(Self.tintText(manual.tint))）"))
                     return
                 }
                 if step == Self.whiteMatchSteps {
-                    showToast("合わせきれませんでした。白かグレーの物で試してください。")
+                    showToast(String(localized: "合わせきれませんでした。白かグレーの物で試してください。"))
                     return
                 }
                 var m = manual
@@ -426,13 +428,13 @@ final class CameraModel: ObservableObject {
                 // 新しい値で写った映像が届くのを待つ
                 try? await Task.sleep(for: .milliseconds(180))
             case .tooBright:
-                showToast("明るすぎて色を測れません。白い所が飛ばない明るさにしてください。")
+                showToast(String(localized: "明るすぎて色を測れません。白い所が飛ばない明るさにしてください。"))
                 return
             case .tooDark:
-                showToast("暗すぎて色を測れません。もっと明るい白い所をタップしてください。")
+                showToast(String(localized: "暗すぎて色を測れません。もっと明るい白い所をタップしてください。"))
                 return
             case .failed:
-                showToast("色を読み取れませんでした。")
+                showToast(String(localized: "色を読み取れませんでした。"))
                 return
             }
         }

@@ -152,9 +152,17 @@ enum MeterMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .average: "平均"
-        case .centerWeighted: "中央重点"
-        case .spot: "スポット"
+        case .average: String(localized: "平均")
+        case .centerWeighted: String(localized: "中央重点")
+        case .spot: String(localized: "スポット")
+        }
+    }
+
+    /// 露出計のボタンに出す名前（英語では「Center-weighted」が収まらないので短くする）
+    var shortTitle: String {
+        switch self {
+        case .centerWeighted: String(localized: "中央重点（短い表示）", defaultValue: "中央重点")
+        case .average, .spot: title
         }
     }
 }
@@ -168,18 +176,18 @@ struct MeterReading: Equatable, Sendable {
     var isCrushed = false
 
     var offsetText: String {
-        if isCrushed { return "暗すぎ" }
+        if isCrushed { return String(localized: "暗すぎ") }
         let text = abs(offset) < 0.05 ? "±0.0" : String(format: "%+.1f", offset)
-        return isClipped ? "\(text)以上" : text
+        return isClipped ? String(localized: "\(text)以上") : text
     }
 
     /// ゾーンシステムのゾーン（0〜X）。ゾーン V が 18% グレー
     var zoneText: String {
-        if isClipped { return "白飛び" }
-        if isCrushed { return "黒つぶれ" }
+        if isClipped { return String(localized: "白飛び") }
+        if isCrushed { return String(localized: "黒つぶれ") }
         let numerals = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
         let zone = min(max(Int((5 + offset).rounded()), 0), 10)
-        return "ゾーン \(numerals[zone])"
+        return String(localized: "ゾーン \(numerals[zone])")
     }
 }
 

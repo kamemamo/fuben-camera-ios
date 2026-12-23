@@ -115,7 +115,7 @@ private final class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate 
         decelerationRate = .fast
         addSubview(imageView)
         imageView.isAccessibilityElement = true
-        imageView.accessibilityLabel = "撮った写真"
+        imageView.accessibilityLabel = String(localized: "撮った写真")
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom))
         doubleTap.numberOfTapsRequired = 2
