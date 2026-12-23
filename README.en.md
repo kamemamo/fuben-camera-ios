@@ -36,14 +36,14 @@ Focusing by hand in landscape. The line in the middle is the level. It turns yel
 
 ### Controls and display
 - **Two arc-shaped dials**: turn the arcs in the bottom corners with your thumbs. Switch between Exposure (shutter speed on the left, ISO on the right), Color (tint on the left, color temperature on the right) and Focus.
-- **View your last photo**: tap the small photo at the bottom left to see the last photo you took. Pinch or double-tap to zoom in and check the focus.
+- **View your last photo**: tap the small photo at the bottom left to see the last photo you took. Pinch or double-tap to zoom in and check the focus. All Photos shows your earlier photos, and Share sends the photo to other people or apps.
 - Grid, level, histogram and focus peaking
 - Portrait and landscape layouts
 - Lens switching (0.5 ultra wide, 1 wide, telephoto) and front/back camera switching
 - English and Japanese, following the language of your iPhone (English for all other languages)
 
 ### Saving
-- **HEIF, RAW and RAW+HEIF**
+- **HEIF, RAW and RAW+HEIF**: RAW+HEIF saves two separate photos to the Photos app.
 - **Minimal processing** (on by default): no Smart HDR or other multi-frame merging, and no local tone mapping. RAW is saved as standard, unmerged (Bayer) RAW. Turn it off to use ProRAW.
 
 The app does not record video.

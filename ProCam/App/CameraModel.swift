@@ -545,7 +545,7 @@ final class CameraModel: ObservableObject {
     }
 
     /// 写真アプリを開く。決まった 1 枚を開く方法は iOS にないので、前に見ていた写真が出ることがある
-    func openPhotos() {
+    private func openPhotos() {
         if let url = URL(string: "photos-redirect://") {
             UIApplication.shared.open(url)
         }

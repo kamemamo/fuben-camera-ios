@@ -1,6 +1,6 @@
 # Fuben Camera Privacy Policy
 
-Last updated: December 23, 2026
+Last updated: December 24, 2026
 
 [日本語](PRIVACY.md)
 
@@ -20,7 +20,11 @@ The app uses the camera to take photos. The camera image is used only on your de
 
 ## Photos
 
-Photos you take (HEIF, JPEG or RAW) are saved to the photo library on your device (on Android, in the `DCIM/ProCam` folder). The app never sends your photos anywhere else. The iPhone version asks for permission to add to your photo library only so that it can save your photos. It does not read what is in your library. To let you view a photo you just took inside the app, a copy of the last photo is kept in the app's temporary folder. The copy is deleted when you take the next photo or restart the app.
+Photos you take (HEIF, JPEG or RAW) are saved to the photo library on your device (on Android, in the `DCIM/ProCam` folder). The app never sends your photos anywhere on its own. In the iPhone version, a photo is passed on only when you tap Share and choose where to send it.
+
+The iPhone version asks for permission to add to your photo library only so that it can save your photos. All Photos opens the photo picker built into iOS, and the app receives only the one photo you choose. It does not read the other photos in your library.
+
+To show photos inside the app, the iPhone version keeps a copy in the app's temporary folder. The copy of the last photo you took is deleted when you take the next photo or restart the app. The copy of a photo you chose in All Photos is deleted when you choose another photo or close the photo screen.
 
 ## Settings
 

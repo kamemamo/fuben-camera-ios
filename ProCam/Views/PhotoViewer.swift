@@ -1,22 +1,31 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
-/// 最後に撮った写真を画面いっぱいに出す。指で広げるか 2 回タップすると拡大する
+/// 最後に撮った写真か、一覧で選んだ写真を画面いっぱいに出す。指で広げるか 2 回タップすると拡大する
 struct PhotoViewer: View {
-    let photo: CapturedPhoto?
+    let lastPhoto: CapturedPhoto?
     /// まだ保存中の写真があるか（終わるのを待って、新しいほうを出す）
     let isSaving: Bool
     let message: String?
-    let onOpenPhotos: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
     @State private var loadedID: CapturedPhoto.ID?
+    @State private var showsList = false
+    @State private var pickedItem: PhotosPickerItem?
+    @State private var pickedPhoto: CapturedPhoto?
+    @State private var isLoadingPicked = false
+    @State private var pickFailed = false
+
+    private var photo: CapturedPhoto? { pickedPhoto ?? lastPhoto }
+    /// 一覧で選んだ写真を見ているあいだは、撮った写真の保存を待たない
+    private var isWaiting: Bool { isLoadingPicked || (pickedPhoto == nil && isSaving) }
 
     var body: some View {
         ZStack {
             Color.black
-            if isSaving || (photo != nil && loadedID != photo?.id) {
+            if isWaiting || (photo != nil && loadedID != photo?.id) {
                 ProgressView()
                     .tint(.white)
                     .accessibilityLabel("写真を読み込み中")
@@ -33,7 +42,7 @@ struct PhotoViewer: View {
         .overlay(alignment: .top) {
             VStack(spacing: 8) {
                 buttons
-                if let message {
+                if let message = pickFailed ? String(localized: "写真を読み込めませんでした。") : message {
                     Text(message)
                         .font(.footnote)
                         .multilineTextAlignment(.center)
@@ -56,6 +65,26 @@ struct PhotoViewer: View {
             image = loaded
             loadedID = photo.id
         }
+        // 写真ライブラリを読む許可は要らない。選んだ 1 枚だけがアプリに渡る
+        .photosPicker(isPresented: $showsList, selection: $pickedItem, matching: .images,
+                      preferredItemEncoding: .current)
+        .task(id: pickedItem) { await loadPicked() }
+        .onDisappear { pickedPhoto?.delete() }
+    }
+
+    private func loadPicked() async {
+        guard let item = pickedItem else { return }
+        // 同じ写真をもう一度選べるように戻しておく
+        defer { if !Task.isCancelled { pickedItem = nil } }
+        pickFailed = false
+        isLoadingPicked = true
+        defer { isLoadingPicked = false }
+        guard let loaded = try? await item.loadTransferable(type: CapturedPhoto.self) else {
+            pickFailed = !Task.isCancelled
+            return
+        }
+        pickedPhoto?.delete()
+        pickedPhoto = loaded
     }
 
     private var buttons: some View {
@@ -68,16 +97,27 @@ struct PhotoViewer: View {
             }
             .accessibilityLabel("閉じる")
             Spacer()
-            Button(action: onOpenPhotos) {
-                Text("写真アプリを開く")
-                    .font(.system(size: 13, weight: .bold))
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .background(.black.opacity(0.5), in: Capsule())
+            Button { showsList = true } label: {
+                capsuleLabel("一覧", systemImage: "square.grid.3x3")
+            }
+            .disabled(isLoadingPicked)
+            // 保存中は、前の写真を渡さないように出さない
+            if let photo, !isWaiting {
+                ShareLink(items: photo.files) {
+                    capsuleLabel("共有", systemImage: "square.and.arrow.up")
+                }
             }
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
+    }
+
+    private func capsuleLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 13, weight: .bold))
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .background(.black.opacity(0.5), in: Capsule())
     }
 }
 

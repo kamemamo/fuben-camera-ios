@@ -481,6 +481,22 @@
         }
       }
     },
+    "一覧" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Photos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一覧"
+          }
+        }
+      }
+    },
     "上下の像をつなぐ" : {
       "localizations" : {
         "en" : {
@@ -673,6 +689,22 @@
         }
       }
     },
+    "共有" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有"
+          }
+        }
+      }
+    },
     "写った色" : {
       "localizations" : {
         "en" : {
@@ -781,6 +813,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写真を読み込み中"
+          }
+        }
+      }
+    },
+    "写真を読み込めませんでした。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the photo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を読み込めませんでした。"
           }
         }
       }

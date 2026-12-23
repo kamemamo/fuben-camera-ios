@@ -591,6 +591,16 @@ final class CameraService: NSObject, @unchecked Sendable {
             settings.isAutoContentAwareDistortionCorrectionEnabled = false
         }
 
+        if rawType != nil, settings.availableRawEmbeddedThumbnailPhotoCodecTypes.contains(.jpeg) {
+            // RAW に小さな画像を入れておく。ないと、撮った直後の写真の一覧で灰色になる。
+            // 長い辺が 2048 より小さいと使われない
+            settings.rawEmbeddedThumbnailPhotoFormat = [
+                AVVideoCodecKey: AVVideoCodecType.jpeg,
+                AVVideoWidthKey: 2560,
+                AVVideoHeightKey: 1920,
+            ]
+        }
+
         if let previewType = settings.availablePreviewPhotoPixelFormatTypes.first {
             settings.previewPhotoFormat = [
                 kCVPixelBufferPixelFormatTypeKey as String: previewType,

@@ -35,8 +35,8 @@ struct ContentView: View {
         // （ホームバーを隠す指定と一緒に使うと効かないため、ホームバーは隠さない）
         .defersSystemGestures(on: .bottom)
         .fullScreenCover(isPresented: $model.showsPhotoViewer) {
-            PhotoViewer(photo: model.lastPhoto, isSaving: model.capturesInFlight > 0,
-                        message: model.toast, onOpenPhotos: model.openPhotos)
+            PhotoViewer(lastPhoto: model.lastPhoto, isSaving: model.capturesInFlight > 0,
+                        message: model.toast)
         }
         .task { await model.start() }
         .onAppear { updateLevel() }

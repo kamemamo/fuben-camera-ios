@@ -64,17 +64,14 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
                 return
             }
             PHPhotoLibrary.shared().performChanges({ [self] in
-                let request = PHAssetCreationRequest.forAsset()
-                let rawOptions = PHAssetResourceCreationOptions()
-                rawOptions.uniformTypeIdentifier = UTType(AVFileType.dng.rawValue)?.identifier ?? AVFileType.dng.rawValue
+                // RAW+HEIF は 2 枚の写真に分けて保存する。1 枚にまとめると、写真アプリの共有で RAW を渡せない
                 if let processedData {
-                    request.addResource(with: .photo, data: processedData, options: nil)
-                    if let rawData {
-                        // RAW+HEIF：HEIF を表に、RAW を対になる素材として保存する
-                        request.addResource(with: .alternatePhoto, data: rawData, options: rawOptions)
-                    }
-                } else if let rawData {
-                    request.addResource(with: .photo, data: rawData, options: rawOptions)
+                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: processedData, options: nil)
+                }
+                if let rawData {
+                    let rawOptions = PHAssetResourceCreationOptions()
+                    rawOptions.uniformTypeIdentifier = UTType(AVFileType.dng.rawValue)?.identifier ?? AVFileType.dng.rawValue
+                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: rawData, options: rawOptions)
                 }
             }, completionHandler: { [self] success, error in
                 if !success {
@@ -87,8 +84,7 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate, @unc
     }
 
     private func finish() {
-        // RAW+HEIF では、写真アプリで表に出るほうと同じ HEIF を見せる
-        let photo = errorMessage == nil ? (processedData ?? rawData).flatMap(CapturedPhoto.init(data:)) : nil
+        let photo = errorMessage == nil ? CapturedPhoto(processed: processedData, raw: rawData) : nil
         completion(CaptureResult(thumbnail: thumbnail, photo: photo, errorMessage: errorMessage, note: note))
     }
 }
