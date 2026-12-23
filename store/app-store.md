@@ -61,7 +61,7 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ## このバージョンの新機能（4000）
 
-### 1.3
+### 1.3（ビルド 5）
 
 ・英語の画面を足しました。iPhone の言語に合わせて切り替わります
 ・iPhone SE と、「画面表示の拡大」を使っているときに、シャッターと数字が重なっていたのを直しました
@@ -111,22 +111,23 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 からも、このメモの欄に入れておく。
 
 ```
-This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.2 (build 4).
+This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3 (build 5).
 
 1. SCREEN RECORDING
-A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then, version 1.1 changed the layout of the controls: two arc-shaped dials at the bottom corners replaced the single straight dial, and support for the Camera Control and volume buttons was removed. Version 1.2 adds an in-app viewer for the last photo taken, and moves the exposure meter above the 露出 / 色 / ピント buttons. Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
+A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then, version 1.1 changed the layout of the controls: two arc-shaped dials at the bottom corners replaced the single straight dial, and support for the Camera Control and volume buttons was removed. Version 1.2 adds an in-app viewer for the last photo taken, and moves the exposure meter above the Exposure / Color / Focus buttons. Version 1.3 adds an English user interface and fixes overlapping controls on small screens (iPhone SE and Display Zoom). Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.
 
 2. PURPOSE AND AUDIENCE
 This is a fully manual camera for people learning photography. Most phone cameras decide exposure, focus and color automatically, so it is hard to learn what each setting does. This app intentionally has no auto exposure, no continuous autofocus and no auto white balance. The user sets ISO, shutter speed, white balance, tint and focus, reads the exposure meter, and takes the photo. This teaches how exposure works, in the same way as M mode on a dedicated camera. The missing automatic modes are intentional, not a defect.
 
 3. HOW TO USE
+The interface is in Japanese when the device language is Japanese, and in English for all other languages. The Japanese labels are in parentheses.
 No login, setup or sample files are needed. Please use a physical iPhone, because the app needs a camera.
 - Launch the app and allow camera access. At launch the camera measures the scene once, and the values are then locked. After that, only the user changes them.
-- Choose 露出 (exposure), 色 (color) or ピント (focus), then drag the two arc-shaped dials at the bottom left and right corners with your thumbs. Exposure: left is SS (shutter speed), right is ISO. Color: left is ティント (tint), right is WB (color temperature). Focus: left is coarse, right is fine.
+- Choose Exposure (露出), Color (色) or Focus (ピント), then drag the two arc-shaped dials at the bottom left and right corners with your thumbs. Exposure: left is SS (shutter speed), right is ISO. Color: left is Tint (ティント), right is WB (color temperature). Focus: left is coarse, right is fine.
 - The exposure meter shows how far the setting is from correct exposure, from -3 to +3 EV. The preview gets brighter or darker with the settings.
-- With 露出 selected, tap the preview to measure the brightness of that spot.
-- With 色 selected, tap a white or gray object to compare its color with a neutral gray. "合わせる" (Match) sets white balance and tint once.
-- With ピント selected, tap the preview to focus once on that spot and lock the focus.
+- With Exposure selected, tap the preview to measure the brightness of that spot.
+- With Color selected, tap a white or gray object to compare its color with a neutral gray. "Match" (合わせる) sets white balance and tint once.
+- With Focus selected, tap the preview to focus once on that spot and lock the focus.
 - Press the round shutter button. The photo is saved to the Photos library, after the user allows adding photos.
 - Tap the small thumbnail at the bottom left to view the last photo in the app. Pinch or double-tap to zoom. The app only shows its own last photo and does not read the Photos library.
 - The slider icon at the top opens display options: grid, level, histogram, peaking, metering mode and image processing.
@@ -135,7 +136,7 @@ No login, setup or sample files are needed. Please use a physical iPhone, becaus
 None. The app has no network communication, no third-party SDKs, no analytics, no ads, no authentication, no payment processor and no AI service. It only uses Apple frameworks (AVFoundation, Photos, Core Motion, SwiftUI). No data is collected.
 
 5. REGIONAL DIFFERENCES
-None. The app works the same way in all regions. The user interface is in Japanese only.
+None. The app works the same way in all regions. The user interface is in Japanese and English.
 
 6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
 Not applicable. The app is not in a regulated industry and contains no protected third-party material.

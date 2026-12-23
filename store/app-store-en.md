@@ -54,7 +54,7 @@ This app does not record video. It is free, has no ads, and collects no data.
 
 ## このバージョンの新機能（4000）
 
-### 1.3
+### 1.3（ビルド 5）
 
 • Fuben Camera is now available in English
 • Fixed controls that overlapped on iPhone SE and when Display Zoom is on
@@ -71,12 +71,3 @@ RAW,ISO,shutter speed,light meter,white balance,zone system,photography,DSLR,foc
 |---|---|---|
 | 6.9 インチ | `store/screenshot-en-6.9-portrait.png` | `store/screenshot-en-6.9-landscape.png` |
 | 6.3 インチ | `store/screenshot-en-6.3-portrait.png` | `store/screenshot-en-6.3-landscape.png` |
-
-## 審査へのメモで直す所
-
-1.3 を出すときに、[app-store.md](app-store.md) のメモの次の所を直す。
-
-- 版の番号とビルドの番号
-- 1. に、英語の画面を足したことと、小さい画面の並びを直したこと
-- 3. の「露出」「色」「ピント」「合わせる」を、英語の画面の名前（Exposure、Color、Focus、Match）に
-- 5. の「The user interface is in Japanese only.」を「The user interface is in Japanese and English.」に
