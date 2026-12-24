@@ -420,7 +420,7 @@ final class CameraService: NSObject, @unchecked Sendable {
                 device.focusPointOfInterest = devicePoint
                 device.focusMode = .autoFocus
             }
-            waitForFocus(generation: generation, started: .now(), completion: completion)
+            waitForFocus(generation: generation, started: .now()) { position, _ in completion(position) }
         }
     }
 
@@ -443,25 +443,29 @@ final class CameraService: NSObject, @unchecked Sendable {
                 device.focusPointOfInterest = devicePoint
                 device.focusMode = .autoFocus
             }
-            waitForFocus(generation: generation, started: .now()) { [self] position in
+            waitForFocus(generation: generation, started: .now()) { [self] position, finished in
                 isMeasuringFocus = false
                 applyFocus()
-                completion(position)
+                // 合い終わっていない位置を正解にすると、ぼけた所で像がそろってしまう
+                completion(finished ? position : nil)
             }
         }
     }
 
-    /// ピントが合い終わるのを待つ（動き始めるまで少し待ち、長くても 3 秒で打ち切る）
+    /// ピントが合い終わるのを待つ。合い終わると、カメラが focusMode を .locked に変える。
+    /// isAdjustingFocus だけを見ると、動き始めが遅いときに、動く前の位置を合った位置と取り違える。
+    /// 3 秒で打ち切り、そのときは completion の 2 つ目を false にする
     private func waitForFocus(generation: Int, started: DispatchTime,
-                              completion: @escaping @Sendable (Float) -> Void) {
+                              completion: @escaping @Sendable (Float, Bool) -> Void) {
         sessionQueue.asyncAfter(deadline: .now() + .milliseconds(50)) { [self] in
             guard generation == focusGeneration, let device = deviceInput?.device else { return }
             let elapsed = DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds
-            if (device.isAdjustingFocus || elapsed < 200_000_000) && elapsed < 3_000_000_000 {
+            let finished = device.focusMode == .locked && !device.isAdjustingFocus && elapsed >= 200_000_000
+            if !finished && elapsed < 3_000_000_000 {
                 waitForFocus(generation: generation, started: started, completion: completion)
                 return
             }
-            completion(device.lensPosition)
+            completion(device.lensPosition, finished)
         }
     }
 
