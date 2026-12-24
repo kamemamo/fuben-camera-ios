@@ -63,12 +63,12 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 
 ## このバージョンの新機能（4000）
 
-### 1.3.1（ビルド 7）
+### 1.3.1（ビルド 8）
 
 ・RAW+HEIF で撮った写真を保存できなかったのを直しました。HEIF と RAW を、2 枚の写真として保存します
 ・撮った写真を、アプリから「共有」で送れるようにしました。RAW+HEIF は 2 つまとめて渡します
 ・「一覧」で、前に撮った写真もアプリの中で見られるようにしました
-・二重像か上下の像でピントを合わせるとき、合うと枠が緑になり、1 回震えて知らせます
+・二重像か上下の像でピントを合わせるとき、合うと枠が緑になり、1 回震えて知らせます。合う位置を、まれに間違えて測っていたのも直しました
 
 ### 1.3（ビルド 6）
 
@@ -121,7 +121,7 @@ App Store Connect の入力欄に、そのまま写せるようにまとめて�
 2026-12-21 に、ガイドライン 2.1（情報の不足）で 1.0（ビルド 1）が却下された。求められた 7 項目への答えを、1.1 からも、このメモの欄に入れておく。
 
 ```
-This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3.1 (build 7).
+This is information about "不便なカメラ" (Fuben Camera, "Inconvenient Camera"), version 1.3.1 (build 8).
 
 1. SCREEN RECORDING
 A recording of version 1.0 on a physical iPhone 16 Pro Max was provided in App Store Connect during the review of 1.0. Since then: 1.1 replaced the single straight dial with two arc-shaped dials at the bottom corners and removed support for the Camera Control and volume buttons. 1.2 added an in-app viewer and moved the exposure meter above the Exposure / Color / Focus buttons. 1.3 added an English user interface and two optional focusing aids. 1.3.1 fixes a bug that prevented RAW+HEIF photos from being saved, adds All Photos and Share buttons to the viewer, and signals when a focusing aid is aligned. Photos are taken with the on-screen shutter button only. The app has no accounts, no user-generated content sharing, and no paid content.

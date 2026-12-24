@@ -56,12 +56,12 @@ This app does not record video. It is free, has no ads, and collects no data.
 
 ## このバージョンの新機能（4000）
 
-### 1.3.1（ビルド 7）
+### 1.3.1（ビルド 8）
 
 • Fixed a bug that prevented RAW+HEIF photos from being saved. They are now saved as two photos, one HEIF and one RAW
 • New Share button for the photo you just took. RAW+HEIF shares both files
 • New All Photos button to view your earlier photos in the app
-• When a double image or split image lines up, the frame turns green and your iPhone taps once
+• When a double image or split image lines up, the frame turns green and your iPhone taps once. Also fixed focusing aids that sometimes lined up when the subject was out of focus
 
 ### 1.3（ビルド 6）
 
