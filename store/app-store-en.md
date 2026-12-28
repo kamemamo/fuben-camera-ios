@@ -56,6 +56,12 @@ This app does not record video. It is free, has no ads, and collects no data.
 
 ## このバージョンの新機能（4000）
 
+### 1.4（ビルド 9）
+
+• The exposure meter is now a single bar, with the distance from correct exposure shown inside it. The whole bar turns green when the exposure is correct
+• The metering mode button (average, center-weighted or spot) is larger and easier to tap
+• Buttons now share the same, less rounded corners
+
 ### 1.3.1（ビルド 8）
 
 • Fixed a bug that prevented RAW+HEIF photos from being saved. They are now saved as two photos, one HEIF and one RAW
@@ -75,7 +81,7 @@ RAW,ISO,shutter speed,light meter,white balance,zone system,photography,DSLR,foc
 
 ## スクリーンショット
 
-英語の画面を撮ったもの。1.3 で載せる。
+英語の画面を撮ったもの。1.4 で載せる。
 
 | 大きさ | 縦 | 横 |
 |---|---|---|
