@@ -142,8 +142,10 @@ struct ContentView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(model.captureFormat.needsRAW ? Color.yellow : Color.white.opacity(0.15),
-                            in: Capsule())
+                            in: .control)
         }
+        // 標準の見た目のままだと、新しい iOS が後ろに丸い下地を足し、プレビューの端で切れる
+        .buttonStyle(.plain)
         .accessibilityLabel("保存形式 \(model.captureFormat.title)")
     }
 
@@ -176,7 +178,9 @@ struct ContentView: View {
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("表示の設定")
     }
 
@@ -284,7 +288,7 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(.black.opacity(0.7), in: Capsule())
+                    .background(.black.opacity(0.7), in: .control)
                     .padding(.top, 12)
                     .padding(.horizontal, 20)
                     .transition(.opacity)
@@ -306,7 +310,7 @@ struct ContentView: View {
                             .font(.system(size: selected ? 13 : 11, weight: .bold))
                             .foregroundStyle(selected ? .yellow : .white)
                             .frame(width: selected ? 40 : 32, height: selected ? 40 : 32)
-                            .background(.black.opacity(0.5), in: Circle())
+                            .background(.black.opacity(0.5), in: .control)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(lens.label)倍のレンズ")
@@ -314,7 +318,7 @@ struct ContentView: View {
                 }
             }
             .padding(4)
-            .background(.black.opacity(0.25), in: Capsule())
+            .background(.black.opacity(0.25), in: .control(padding: 4))
             .animation(.easeOut(duration: 0.15), value: model.currentLensID)
         }
     }
@@ -335,7 +339,7 @@ struct ContentView: View {
                 }
             }
             .frame(width: 38, height: 38)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(.control)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(model.lastPhoto == nil ? "写真アプリを開く" : "撮った写真を見る")
@@ -363,7 +367,7 @@ struct ContentView: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: 40, height: 40)
-                .background(.white.opacity(0.12), in: Circle())
+                .background(.white.opacity(0.12), in: .control)
         }
         .buttonStyle(.plain)
         .disabled(model.authState != .authorized)

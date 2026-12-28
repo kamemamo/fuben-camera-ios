@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension Shape where Self == RoundedRectangle {
+    /// ボタンや短い知らせの下地。角の丸みをアプリ全体でそろえる（シャッターだけは丸のまま）
+    static var control: RoundedRectangle { control() }
+
+    /// ボタンを余白付きで囲む下地は、余白のぶん丸みを足すと、内側の角と平行に見える
+    static func control(padding: CGFloat = 0) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: 7 + padding)
+    }
+}
+
 /// 三分割のグリッド
 struct GridOverlay: View {
     var body: some View {

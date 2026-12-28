@@ -26,7 +26,7 @@ struct GrayComparisonView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 30)
-                    .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                    .background(.white.opacity(0.18), in: .control)
             }
             .buttonStyle(.plain)
             .disabled(!isUsable)

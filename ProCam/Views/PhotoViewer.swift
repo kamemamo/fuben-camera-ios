@@ -49,7 +49,7 @@ struct PhotoViewer: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(.black.opacity(0.7), in: Capsule())
+                        .background(.black.opacity(0.7), in: .control)
                 }
             }
             .padding(.horizontal, 16)
@@ -93,18 +93,18 @@ struct PhotoViewer: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 15, weight: .bold))
                     .frame(width: 44, height: 44)
-                    .background(.black.opacity(0.5), in: Circle())
+                    .background(.black.opacity(0.5), in: .control)
             }
             .accessibilityLabel("閉じる")
             Spacer()
             Button { showsList = true } label: {
-                capsuleLabel("一覧", systemImage: "square.grid.3x3")
+                buttonLabel("一覧", systemImage: "square.grid.3x3")
             }
             .disabled(isLoadingPicked)
             // 保存中は、前の写真を渡さないように出さない
             if let photo, !isWaiting {
                 ShareLink(items: photo.files) {
-                    capsuleLabel("共有", systemImage: "square.and.arrow.up")
+                    buttonLabel("共有", systemImage: "square.and.arrow.up")
                 }
             }
         }
@@ -112,12 +112,12 @@ struct PhotoViewer: View {
         .foregroundStyle(.white)
     }
 
-    private func capsuleLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+    private func buttonLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
         Label(title, systemImage: systemImage)
             .font(.system(size: 13, weight: .bold))
             .padding(.horizontal, 14)
             .frame(height: 44)
-            .background(.black.opacity(0.5), in: Capsule())
+            .background(.black.opacity(0.5), in: .control)
     }
 }
 

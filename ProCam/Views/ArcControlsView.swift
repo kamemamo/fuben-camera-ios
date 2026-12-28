@@ -165,10 +165,12 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
     private func portraitHeader(size: CGSize, radius: CGFloat, infoY: CGFloat) -> some View {
         // 幅の狭い画面（画面表示の拡大）では、真ん中の数字に触れないように縮める
         let labelScale = min(size.width / 375, 1)
+        // 円弧の上に余裕のある画面では、そのぶんバーを太くし、段の間隔を広げる
+        let roomy = min(max(size.height - radius - headerHeight, 0), 8)
         return ZStack {
-            VStack(spacing: 2) {
+            VStack(spacing: 2 + roomy / 2) {
                 ExposureMeterView(offset: model.meterOffset, mode: model.meterMode,
-                                  onModeTap: model.cycleMeterMode, dense: true)
+                                  onModeTap: model.cycleMeterMode, meterHeight: 40 + roomy / 2)
                     .padding(.top, 4)
                 groupPicker
                 Spacer(minLength: 0)
@@ -200,12 +202,12 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
             // 左：いまの明るさ、何を動かすか
             VStack(alignment: .leading, spacing: 12) {
                 ExposureMeterView(offset: model.meterOffset, mode: model.meterMode,
-                                  onModeTap: model.cycleMeterMode, compact: true)
+                                  onModeTap: model.cycleMeterMode, compact: true, meterHeight: 44)
                 groupPicker
                 Spacer(minLength: 0)
                 valueLabel(.left)
             }
-            .frame(width: width, height: height)
+            .frame(width: width, height: height, alignment: .leading)
             Spacer(minLength: 0)
             // 右：保存形式と設定、露出の数字、シャッター
             VStack(alignment: .trailing, spacing: 6) {
@@ -219,8 +221,9 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
             }
             .frame(width: width, height: height)
         }
-        .padding(.leading, safeArea.leading)
-        .padding(.trailing, safeArea.trailing)
+        // 安全領域のない画面（ホームボタンのある iPhone）でも、文字が画面の端で切れないようにする
+        .padding(.leading, max(safeArea.leading, 6))
+        .padding(.trailing, max(safeArea.trailing, 6))
         .padding(.top, 10)
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -242,7 +245,7 @@ struct ArcControlsView<Shutter: View, Thumbnail: View, Flip: View, Menus: View>:
                         .lineLimit(1)
                         .fixedSize()
                         .frame(maxWidth: isLandscape ? .infinity : 72, minHeight: isLandscape ? 30 : 26)
-                        .background(selected ? Color.white.opacity(0.18) : .clear, in: Capsule())
+                        .background(selected ? Color.white.opacity(0.18) : .clear, in: .control)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
